@@ -114,8 +114,22 @@ const LOGO="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJ4AAACgCAYAAAD99dWmAA
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normNis=n=>String(n??'').trim();
-const normBln=b=>String(b??'').trim().slice(0,7);
-const normTgl=t=>String(t??'').trim().slice(0,10);
+const normBln = b => {
+  if (!b) return '';
+  const s = String(b).trim();
+  if (/^\d{4}-\d{2}/.test(s) && !s.includes('T')) return s.slice(0, 7);
+  const d = new Date(s);
+  if (!isNaN(d)) return d.toLocaleDateString('sv-SE').slice(0, 7);
+  return s.slice(0, 7);
+};
+const normTgl = t => {
+  if (!t) return '';
+  const s = String(t).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d)) return d.toLocaleDateString('sv-SE');
+  return s.slice(0, 10);
+};
 let me=null,tok='',view='home',q='',list=[],stats={};
 
 /* ===== Data demo ===== */
