@@ -188,18 +188,26 @@ const kopt=()=>KEG.map(k=>`<option${k===keg?' selected':''}>${k}</option>`).join
 function hadir(){const v=Object.entries(ABS).filter(e=>e[0].startsWith(today())).flatMap(e=>Object.values(e[1]));return v.length?Math.round(v.filter(x=>x.s==='H'||x.s==='T').length/v.length*100):0}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)setA(b.dataset.n,b.dataset.k);const t=e.target.closest('[data-t]');if(t)trx(t.dataset.t,t.dataset.n)});
 async function pgAbsen(){
- tgl=tgl||today();const r=await api('abs_get',{tgl,keg});ab=r.data||{};
+ tgl=tgl||today();const r=await api('abs_get',{tgl,keg});ab=(r.ok&&r.data&&Object.keys(r.data).length)?r.data:(ABS[tgl+'|'+keg]||{});
  shell('Absensi',`<div class='sec'><div class='two'><label class='lb'>Kegiatan<select onchange='keg=this.value;pgAbsen()'>${kopt()}</select></label><label class='lb'>Tanggal<input type='date' value='${tgl}' onchange='tgl=this.value;pgAbsen()'></label></div>
  <p style='margin-top:10px;color:var(--mu);font-size:13px'>${kg().m}–${kg().e}${kg().p?' · '+kg().p:''}${kg().k?' · '+kg().k.join(', '):' · Semua santri'}</p>${libur(tgl)?`<div class='card' style='margin-top:10px;border-color:#d97706'>${kg().ket}</div>`:''}<div class='sr'><button class='btn s o' onclick='allH()'>Hadir semua</button><button class='btn s' style='margin-left:auto' onclick='saveAb()'>Simpan absensi</button></div>
  <div class='sr'><button class='btn s o' onclick='pdfAbsen()'>Unduh arsip bulan ini (PDF A4)</button></div><p class='em' id='sm' style='padding:12px 0 0'></p><div class='card' id='al' style='margin-top:8px'></div></div>`);alist()}
 function alist(){
- $('#al').innerHTML=list.filter(s=>s.status==='Aktif'&&elig(s)).map(s=>{const c=(ab[s.nis]||{}).s,j=(ab[s.nis]||{}).j;
+ $('#al').innerHTML=act().filter(elig).map(s=>{const c=(ab[s.nis]||{}).s,j=(ab[s.nis]||{}).j;
   return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.kelas)} · ${esc(s.kamar)}${j?' · '+j:''}</small></div><div class='ch'>${['H','I','S','A'].map(k=>`<button class='${c===k||(k==='H'&&c==='T')?'on '+(c==='T'?'T':k):''}' data-n='${esc(s.nis)}' data-k='${k}'>${k}</button>`).join('')}</div></div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>';
  const n={};Object.values(ab).forEach(v=>n[v.s]=(n[v.s]||0)+1);
  $('#sm').textContent=Object.keys(ST).map(k=>ST[k]+' '+(n[k]||0)).join(' · ')}
 function setA(n,k){ab[n]={s:k,j:hm()};alist()}
-function allH(){if(libur(tgl)){toast(kg().ket);return}list.filter(s=>s.status==='Aktif'&&elig(s)).forEach(s=>{if(!ab[s.nis])ab[s.nis]={s:'H',j:hm()}});alist()}
-async function saveAb(){if(libur(tgl)){toast(kg().ket);return}const r=await api('abs_save',{tgl,keg,items:ab});toast(r.ok?'Absensi disimpan.':r.msg)}
+function allH(){if(libur(tgl)){toast(kg().ket);return}act().filter(elig).forEach(s=>{if(!ab[s.nis])ab[s.nis]={s:'H',j:hm()}});alist()}
+async function saveAb(){
+ if(libur(tgl)){toast(kg().ket);return}
+ const r=await api('abs_save',{tgl,keg,items:ab});
+ if(!r.ok){toast(r.msg||'Gagal menyimpan absensi.');return}
+ ABS[tgl+'|'+keg]=Object.assign({},ab);
+ const st=await api('stats');if(st.ok&&st.data)stats=st.data;
+ toast('Absensi disimpan.');
+ await pgAbsen();
+}
 
 /* ===== Absen QR ===== */
 function pgQr(){
@@ -238,17 +246,21 @@ PAY=[{id:1,tgl:today(),bulan:nowB(),nis:'1001',nominal:800000,metode:'Tunai'},{i
 PEL=[{id:1,tgl:today(),nis:'1002',jenis:'Terlambat kegiatan',poin:5,ket:'',sanksi:'Teguran'},{id:2,tgl:today(),nis:'1004',jenis:'Keluar tanpa izin',poin:25,ket:'',sanksi:'Membersihkan asrama'}],
 NIL={'Ganjil 2026/2027|Fiqih':{'1001':{u:85,k:'TAM'},'1007':{u:80,k:'NAQISH'}},'Ganjil 2026/2027|Nahwu':{'1001':{u:78,k:'TAM'}}};
 const L=()=>PAY,NM={syh:'Syahriyyah'};
-const paid=(n,b,k='syh')=>L(k).filter(x=>x.nis===n&&x.bulan===b).reduce((a,x)=>a+Number(x.nominal),0);
+const normBln=b=>String(b||'').slice(0,7);
+const paid=(n,b,k='syh')=>L(k)
+ .filter(x=>String(x.nis).trim()===String(n).trim()&&normBln(x.bulan)===normBln(b))
+ .reduce((a,x)=>a+Number(x.nominal||0),0);
 const poin=n=>PEL.filter(x=>x.nis===n).reduce((a,x)=>a+Number(x.poin),0);
-const act=()=>list.filter(s=>s.status==='Aktif');
+const isAktif=s=>{const st=String(s.status||'Aktif').trim().toLowerCase();return st===''||st==='aktif'};
+const act=()=>list.filter(isAktif);
 const sLunas=()=>act().filter(s=>paid(s.nis,nowB())>=TARIF.syh).length;
-const sTot=()=>PAY.filter(x=>x.bulan===nowB()).reduce((a,x)=>a+Number(x.nominal),0);
+const sTot=()=>PAY.filter(x=>normBln(x.bulan)===nowB()).reduce((a,x)=>a+Number(x.nominal||0),0);
 function wStat(){const s=list[0];if(!s)return '';
  const f=k=>{const p=paid(s.nis,nowB(),k),ok=p>=TARIF[k];return `<div class='card'><small>${NM[k]} bulan ini</small><b style='display:block;color:${ok?'#16a34a':'#dc2626'}'>${ok?'Lunas':'Belum lunas'}</b><small>${rp(p)} dari ${rp(TARIF[k])}</small></div>`};
  return `<div class='st' style='margin-top:12px'>${f('syh')}<div class='card'><small>Poin pelanggaran</small><b style='display:block;font-size:22px'>${poin(s.nis)}</b></div></div>`}
 
 function pgBayar(k){
- bln=bln||nowB();const adm=me.role==='admin',a=act(),tot=L(k).filter(x=>x.bulan===bln).reduce((s,x)=>s+Number(x.nominal),0),ln=a.filter(s=>paid(s.nis,bln,k)>=TARIF[k]).length;
+ bln=bln||nowB();const adm=me.role==='admin',a=act(),tot=L(k).filter(x=>normBln(x.bulan)===normBln(bln)).reduce((s,x)=>s+Number(x.nominal||0),0),ln=a.filter(s=>paid(s.nis,bln,k)>=TARIF[k]).length;
  shell(NM[k],`<div class='sec'><div class='two'><label class='lb'>Bulan<input type='month' value='${bln}' onchange="bln=this.value;render()"></label><label class='lb'>Tarif per bulan (Rp)<input inputmode='numeric' value='${TARIF[k]}' ${adm?'':'disabled'} onchange="setTarif('${k}',this.value)"></label></div>
  <p style='color:var(--mu);font-size:12px;margin-top:10px'>Satu tagihan bulanan: sudah termasuk uang makan, laundry, dan lainnya.</p>${adm?`<div class='sr' style='margin-top:10px'><button class='btn s o' onclick='pdfSyh()'>Arsip bulan ini (PDF A4)</button><button class='btn s o' onclick='xlsSyh()'>Excel</button></div>`:''}<div class='st' style='margin-top:12px'><div class='card k'><small>Terkumpul</small><b style='font-size:20px'>${rp(tot)}</b></div><div class='card'><small>Lunas</small><b style='display:block;font-size:22px'>${ln}/${a.length}</b></div></div>
  <div class='card' style='margin-top:12px'>${a.map(s=>{const p=paid(s.nis,bln,k),t=p>=TARIF[k]?['Lunas','#16a34a']:p>0?['Sebagian','#d97706']:['Belum','#dc2626'];
@@ -495,7 +507,7 @@ async function pdfAbsen(){
  doc.save(`Absensi-${keg.replace(/\s+/g,'-')}-${b}.pdf`);toast('PDF arsip diunduh.')}
 function syhRows(){
  return act().sort((x,y)=>KLS.indexOf(x.kelas)-KLS.indexOf(y.kelas)||x.nama.localeCompare(y.nama)).map((s,i)=>{
-  const ps=PAY.filter(x=>x.nis===s.nis&&x.bulan===bln),p=ps.reduce((t,x)=>t+Number(x.nominal),0),l=ps[ps.length-1];
+  const ps=PAY.filter(x=>String(x.nis).trim()===String(s.nis).trim()&&normBln(x.bulan)===normBln(bln)),p=ps.reduce((t,x)=>t+Number(x.nominal||0),0),l=ps[ps.length-1];
   return{no:i+1,nama:s.nama,kelas:s.kelas,bayar:p,sisa:Math.max(TARIF.syh-p,0),st:p>=TARIF.syh?'Lunas':p>0?'Sebagian':'Belum',tgl:l?l.tgl:'',metode:l?l.metode:''}})}
 function pdfSyh(){
  const J=pdfOk();if(!J)return;const ym=bln.split('-').map(Number),R=syhRows(),W=210,tot=R.reduce((t,x)=>t+x.bayar,0),tg=R.reduce((t,x)=>t+x.sisa,0),ln=R.filter(x=>x.st==='Lunas').length;
