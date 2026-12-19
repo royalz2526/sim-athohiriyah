@@ -441,7 +441,7 @@ function fl(){const f=list.filter(s=>(s.nama+s.nis).toLowerCase().includes(q.toL
 
 const COL=[['nis','NIS'],['nama','Nama'],['jk','JK'],['kamar','Kamar'],['kelas','Kelas'],['alamat','Alamat'],['wali','Wali'],['hp','HP'],['nisn','NISN'],['nik','NIK'],['tmp_lahir','Tempat Lahir'],['tgl_lahir','Tanggal Lahir'],['thn_masuk','Tahun Masuk'],['status','Status']];
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-function form(nis){
+function formSantri(nis){
  const s=list.find(x=>x.nis===nis)||{nis:'',nama:'',jk:'L',kelas:'TSN 1',kamar:'',alamat:'',wali:'',hp:'',status:'Aktif',nisn:'',nik:'',tmp_lahir:'',tgl_lahir:'',thn_masuk:''};
  const f=(k,l,o={})=>`<label>${l}<input name='${k}' value='${esc(s[k])}' ${o.r?'required':''} ${o.t?`type='${o.t}'`:''} ${o.m?`inputmode='${o.m}'`:''}></label>`;
  modal(`<h2 style='margin:0'>${nis?'Ubah data santri':'Tambah santri'}</h2>
