@@ -150,13 +150,33 @@ function toast(m){const t=document.createElement('div');t.className='ts';t.textC
 /* ===== Login ===== */
 function login(){
  document.body.classList.remove('in');
- $('#app').innerHTML=`<form class="lg" id="lf"><img src="${LOGO}" alt="Logo At Thohiriyah"><h1>Pondok Pesantren Moderat At Thohiriyah</h1><p>Pelamunan, Jl. Raya Cilegon, Kramatwatu, Kab. Serang, Banten</p>
- <input id="u" placeholder="Username (wali: NIS atau Nama Santri)" autocomplete="username" required><input id="pw" type="password" placeholder="Password (wali: No. HP)" autocomplete="current-password" required>
- <div class="er" id="er"></div><button class="btn">Masuk</button></form>`;
- $('#lf').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.textContent='Memeriksa…';
+ $('#app').innerHTML=`<form class="lg" id="lf">
+  <img src="${LOGO}" alt="Logo At Thohiriyah">
+  <h1>Pondok Pesantren Moderat At Thohiriyah</h1>
+  <p>Pelamunan, Jl. Raya Cilegon, Kramatwatu, Kab. Serang, Banten</p>
+  <input id="u" placeholder="Username (wali: NIS atau Nama Santri)" autocomplete="username" required>
+  <div style="position:relative;width:100%">
+   <input id="pw" type="password" placeholder="Password (wali: NIS)" autocomplete="current-password" required style="padding-right:46px">
+   <button type="button" id="eyePw" aria-label="Lihat password" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;color:var(--mu);padding:6px;display:grid;place-items:center">
+    <svg class="i" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+   </button>
+  </div>
+  <div class="er" id="er"></div>
+  <button class="btn">Masuk</button>
+ </form>`;
+
+ $('#eyePw').onclick=()=>{
+  const inp=$('#pw'),show=inp.type==='password';
+  inp.type=show?'text':'password';
+  $('#eyePw').style.color=show?'var(--g)':'var(--mu)';
+ };
+
+ $('#lf').onsubmit=async e=>{
+  e.preventDefault();const b=e.target.querySelector('button.btn');b.textContent='Memeriksa…';
   const r=await api('login',{u:$('#u').value.trim(),p:$('#pw').value});b.textContent='Masuk';
   if(!r.ok){$('#er').textContent=r.msg;return}
-  me=r.user;tok=r.token;view='home';load()}
+  me=r.user;tok=r.token;view='home';load()
+ };
 }
 async function load(){
  $('#app').innerHTML='<div class="sec em">Memuat data…</div>';
