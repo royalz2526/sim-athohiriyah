@@ -419,15 +419,29 @@ function pgSet(){
 /* ===== Daftar Ulang ===== */
 const NEXT={'TSN 1':'TSN 2','TSN 2':'TSN 3','TSN 3':'Aliyah 1','Aliyah 1':'Aliyah 2','Aliyah 2':'Aliyah 3','Aliyah 3':'Lulus'};
 const nextTA=t=>{const p=String(t).split('/').map(Number);return (p[0]+1)+'/'+(p[1]+1)};
-async function pgDU(){
- const ta=nextTA(TARIF.ta);DU=(await api('du',{ta})).data||[];const nq=(await api('naqish',{ta:TARIF.ta})).data||{};
- const a=actF(),by={};DU.forEach(x=>by[normNis(x.nis)]=x);const sudah=a.filter(s=>by[normNis(s.nis)]).length,pend=DU.filter(x=>x.proses!=='1').length;
- shell('Daftar Ulang',`<div class='sec'>${jkBar()}<div class='card'><b>Tahun ajaran ${ta}</b><br><small>Kenaikan dari tahun ajaran ${esc(TARIF.ta)}. Setelah selesai, ganti Tahun ajaran di Pengaturan menjadi ${ta}.</small></div>
- <div class='st' style='margin-top:12px'><div class='card k'><small>Sudah daftar ulang</small><b>${sudah}/${a.length}</b></div><div class='card'><small>Menunggu diproses</small><b style='display:block;font-size:22px'>${pend}</b></div></div>
- <button class='btn' style='margin-top:12px' onclick='duProses()'>Proses kenaikan kelas (${pend} santri)</button>
- <div class='card' style='margin-top:12px'>${a.map(s=>{const n=normNis(s.nis),r=by[n],done=r&&r.proses==='1',tj=r?r.ke:NEXT[s.kelas],nqv=nq[n]||0;
-  return `<div class='row' style='flex-wrap:wrap'><div class='i' style='flex-basis:100%'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(done?r.dari:s.kelas)}${nqv?` · <span style='color:#dc2626'>${nqv} mapel NAQISH</span>`:''}</small></div>
-  ${done?`<span class='tg' style='color:#16a34a'>Sudah naik ke ${esc(r.ke)}</span>`:`<select class='ni' id='du${esc(n)}'>${so([...KLS,'Lulus'],tj)}</select><span class='tg' style='color:${r?'#16a34a':'#dc2626'}'>${r?'Sudah':'Belum'}</span><button class='btn s o' data-t='du' data-n='${esc(n)}'>${r?'Simpan':'Daftar ulang'}</button>`}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`)}
+aasync function pgDU(){
+ const ta=nextTA(TARIF.ta);
+ DU=(await api('du',{ta})).data||[];
+ const nq=(await api('naqish',{ta:TARIF.ta})).data||{};
+ const a=actF(),nisSet=new Set(a.map(s=>normNis(s.nis)));
+ const by={};DU.forEach(x=>by[normNis(x.nis)]=x);
+ const sudah=a.filter(s=>by[normNis(s.nis)]).length;
+ const pend=DU.filter(x=>x.proses!=='1'&&nisSet.has(normNis(x.nis))).length;
+ const pendAll=DU.filter(x=>x.proses!=='1').length;
+
+ shell('Daftar Ulang',`<div class='sec'>${jkBar()}
+ <div class='card'><b>Tahun ajaran ${ta}</b><br><small>Kenaikan dari tahun ajaran ${esc(TARIF.ta)}. Setelah selesai memproses semua santri, ganti Tahun ajaran di Pengaturan menjadi ${ta}.</small></div>
+ <div class='st' style='margin-top:12px'>
+   <div class='card k'><small>Sudah daftar ulang</small><b>${sudah}/${a.length}</b></div>
+   <div class='card'><small>Menunggu diproses</small><b style='display:block;font-size:22px'>${pend}</b></div>
+ </div>
+ <button class='btn' style='margin-top:12px' onclick='duProses()' ${pendAll?'':'disabled'}>Proses kenaikan kelas (${pendAll} santri total)</button>
+ <div class='card' style='margin-top:12px'>${a.map(s=>{
+   const n=normNis(s.nis),r=by[n],done=r&&r.proses==='1',tj=r?r.ke:NEXT[s.kelas],nqv=nq[n]||0;
+   return `<div class='row' style='flex-wrap:wrap'><div class='i' style='flex-basis:100%'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(done?r.dari:s.kelas)}${nqv?` · <span style='color:#dc2626'>${nqv} mapel NAQISH</span>`:''}</small></div>
+   ${done?`<span class='tg' style='color:#16a34a'>Sudah naik ke ${esc(r.ke)}</span>`:`<select class='ni' id='du${esc(n)}'>${so([...KLS,'Lulus'],tj)}</select><span class='tg' style='color:${r?'#16a34a':'#dc2626'}'>${r?'Sudah':'Belum'}</span><button class='btn s o' data-t='du' data-n='${esc(n)}'>${r?'Simpan':'Daftar ulang'}</button>`}</div>`;
+ }).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
+}
 async function duSave(n){n=normNis(n);const s=list.find(x=>normNis(x.nis)===n),r=await api('du_save',{d:{ta:nextTA(TARIF.ta),nis:n,dari:s.kelas,ke:$('#du'+n).value}});toast(r.ok?'Daftar ulang dicatat.':r.msg);pgDU()}
 async function duProses(){if(!duK){duK=true;toast('Tekan sekali lagi untuk memproses kenaikan kelas.');setTimeout(()=>duK=false,4000);return}
  duK=false;const r=await api('du_proses',{ta:nextTA(TARIF.ta)});if(!r.ok){toast(r.msg);return}toast('Kenaikan kelas diproses.');await load()}
