@@ -439,7 +439,7 @@ function pgSet(){
 /* ===== Daftar Ulang ===== */
 const NEXT={'TSN 1':'TSN 2','TSN 2':'TSN 3','TSN 3':'Aliyah 1','Aliyah 1':'Aliyah 2','Aliyah 2':'Aliyah 3','Aliyah 3':'Lulus'};
 const nextTA=t=>{const p=String(t).split('/').map(Number);return (p[0]+1)+'/'+(p[1]+1)};
-aasync function pgDU(){
+async function pgDU(){
  const ta=nextTA(TARIF.ta);
  DU=(await api('du',{ta})).data||[];
  const nq=(await api('naqish',{ta:TARIF.ta})).data||{};
