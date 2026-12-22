@@ -347,6 +347,22 @@ function kartu(n){
  if(window.QRCode)new QRCode($('#qq'),{text:String(s.nis),width:180,height:180});else $('#qq').textContent='QR gagal dimuat.';
 }
 
+ function kartuGuru(id, nama) {
+  const m = document.createElement('div');
+  m.className = 'mo';
+  m.innerHTML = `<form style='text-align:center'>
+    <img src='${LOGO}' alt='' style='width:56px;margin:0 auto'>
+    <h2 style='margin:0'>${esc(nama)}</h2>
+    <small>ID Guru: ${esc(id)}</small>
+    <div id='qq' style='display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:6px auto'></div>
+    <button type='button' class='btn o' id='qx'>Tutup</button>
+  </form>`;
+  document.body.append(m);
+  $('#qx').onclick = () => m.remove();
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  if (window.QRCode) new QRCode($('#qq'), { text: String(id), width: 180, height: 180 });
+  else $('#qq').textContent = 'QR gagal dimuat.';
+}
 /* ===== Syahriyyah + Tunggakan ===== */
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const nowB=()=>today().slice(0,7);
@@ -584,7 +600,10 @@ async function pgGuru(){
   </div>
   <div class='sr'><input id='gId' placeholder='atau ketik ID Guru'><button class='btn s o' onclick='scanGuru($("#gId").value)'>Catat</button></div>
   <div class='card' id='gRekap' style='margin-top:12px'>${guruRecap(abG)}</div>
-  ${isAdm()?`<div class='card' style='margin-top:12px'><b>Tambah Data Guru</b><div class='two' style='margin-top:8px'><label class='lb'>ID Barcode<input id='ngId' placeholder='G001'></label><label class='lb'>Nama Guru<input id='ngNm'></label></div><button class='btn s' style='margin-top:10px' onclick='addGuru()'>Simpan Guru</button>${gr.length?`<div style='margin-top:10px'>${gr.map(g=>`<div class='row'><div class='i'><b>${esc(g.nama)}</b><small>ID: ${esc(String(g.id_guru).replace(/^'/,''))}</small></div><button class='btn s o' onclick="delGuru('${esc(String(g.id_guru).replace(/^'/,''))}')">Hapus</button></div>`).join('')}</div>`:''}</div>`:''}
+  ${isAdm()?`<div class='card' style='margin-top:12px'><b>Tambah Data Guru</b><div class='two' style='margin-top:8px'><label class='lb'>ID Barcode<input id='ngId' placeholder='G001'></label><label class='lb'>Nama Guru<input id='ngNm'></label></div><button class='btn s' style='margin-top:10px' onclick='addGuru()'>Simpan Guru</button>${gr.length?`<div style='margin-top:10px'>${gr.map(g=>`<div class='row'><div class='i'><b>${esc(g.nama)}</b><small>ID: ${esc(String(g.id_guru).replace(/^'/,''))}</small></div><div style='display:flex;gap:6px'>
+  <button class='btn s o' onclick="kartuGuru('${esc(String(g.id_guru).replace(/^'/,''))}','${esc(g.nama)}')">QR</button>
+  <button class='btn s o' onclick="delGuru('${esc(String(g.id_guru).replace(/^'/,''))}')">Hapus</button>
+</div></div>`).join('')}</div>`:''}</div>`:''}
  </div>`);
 }
 async function scanGuru(id){
