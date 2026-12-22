@@ -66,6 +66,16 @@ h2{font-size:16px;font-weight:800;margin:18px 0 10px}
 .lb select,.lb input,.lb textarea{width:100%;min-width:0;padding:11px;border-radius:12px;border:1px solid var(--ln);background:var(--cd)}
 .ch{display:flex;gap:6px;flex-shrink:0}.ch button{width:34px;height:34px;border-radius:10px;background:var(--bg);border:1px solid var(--ln);color:var(--mu);font-weight:800}.ch .on{color:#fff;border:0}.ch .H{background:#16a34a}.ch .T{background:#d97706}.ch .I{background:#2563eb}.ch .S{background:#7c3aed}.ch .A{background:#dc2626}
 .ni{flex:1;width:0;min-width:0;padding:9px;border-radius:10px;border:1px solid var(--ln);background:var(--cd);text-align:center}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.mcell{border:1px solid var(--ln);border-radius:12px;padding:7px 4px;text-align:center;font-size:11px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:var(--cd);color:var(--tx);position:relative;user-select:none}
+.mcell input{position:absolute;opacity:0;pointer-events:none}
+.mcell small{font-size:9.5px;font-weight:600;opacity:.85}
+.mcell.lunas{background:#dcfce7;border-color:#86efac;color:#14532d;cursor:default}
+.mcell.cicil{background:#fef3c7;border-color:#fcd34d;color:#78350f}
+.mcell.nunggak{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+.mcell.belum{background:var(--bg);border-color:var(--ln);color:var(--mu)}
+.mcell.libur{background:#e0f2fe;border-color:#7dd3fc;color:#0c4a6e;cursor:default}
+.mcell.sel{outline:2.5px solid var(--g);outline-offset:-1px}
 .sb{display:none}.tw{display:none}
 @media(min-width:900px){
  body.in{display:block}
@@ -341,10 +351,17 @@ function kartu(n){
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const nowB=()=>today().slice(0,7);
 let TARIF={syh:800000,kkm:70,ta:'2026/2027'},bln='',PAY=[],PEL=[],MPL=[];
+const BLN_S=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const bLbl=b=>{const p=normBln(b).split('-');return BLN_S[(+p[1]||1)-1]+' '+String(p[0]||'').slice(2)};
+const bLblS=b=>{const p=normBln(b).split('-');return BLN_S[(+p[1]||1)-1]};
+const liburSet=()=>new Set(String(TARIF.bln_libur||'').split(',').map(x=>x.trim()).filter(Boolean));
+const isLiburBln=b=>liburSet().has(normBln(b));
 const paid=(n,b)=>PAY.filter(x=>normNis(x.nis)===normNis(n)&&normBln(x.bulan)===normBln(b)).reduce((a,x)=>a+Number(x.nominal||0),0);
-const tarifOf=b=>{b=normBln(b);let t=Number(TARIF.syh)||0,best='';Object.keys(TARIF).forEach(k=>{if(k.indexOf('syh_')===0){const m=k.slice(4);if(m<=b&&m>best){best=m;t=Number(TARIF[k])||0}}});return t};
-const taMonths=()=>{const y=+String(TARIF.ta).split('/')[0]||+today().slice(0,4),m0=+TARIF.bln_mulai||7,out=[],now=nowB();for(let i=0;i<12;i++){const mm=((m0-1+i)%12)+1,yy=y+Math.floor((m0-1+i)/12),b=yy+'-'+String(mm).padStart(2,'0');if(b<=now)out.push(b)}return out};
+const tarifOf=b=>{b=normBln(b);if(isLiburBln(b))return 0;let t=Number(TARIF.syh)||0,best='';Object.keys(TARIF).forEach(k=>{if(k.indexOf('syh_')===0){const m=k.slice(4);if(m<=b&&m>best){best=m;t=Number(TARIF[k])||0}}});return t};
+const taAll12=()=>{const y=+String(TARIF.ta).split('/')[0]||+today().slice(0,4),m0=+TARIF.bln_mulai||7,out=[];for(let i=0;i<12;i++){const mm=((m0-1+i)%12)+1,yy=y+Math.floor((m0-1+i)/12);out.push(yy+'-'+String(mm).padStart(2,'0'))}return out};
+const taMonths=()=>taAll12().filter(b=>b<=nowB());
 const tunggak=n=>taMonths().reduce((t,b)=>t+Math.max(tarifOf(b)-paid(n,b),0),0);
+const syhSummary=n=>{const ms=taMonths().filter(b=>!isLiburBln(b)),lunas=ms.filter(b=>paid(n,b)>=tarifOf(b)),nung=ms.filter(b=>paid(n,b)<tarifOf(b));return {tot:ms.length,lunas:lunas.length,nung};};
 const poin=n=>PEL.filter(x=>normNis(x.nis)===normNis(n)).reduce((a,x)=>a+Number(x.poin||0),0);
 const sLunas=()=>act().filter(s=>paid(s.nis,nowB())>=tarifOf(nowB())).length;
 const sTot=()=>PAY.filter(x=>normBln(x.bulan)===nowB()).reduce((a,x)=>a+Number(x.nominal||0),0);
@@ -361,12 +378,14 @@ function pgBayar(){
  ${adm?`<p style='color:var(--mu);font-size:12px;margin-top:6px'>Mengubah tarif berlaku mulai bulan ${esc(bln)} dan seterusnya. Bulan sebelumnya tidak ikut berubah.</p><div class='sr' style='margin-top:6px'><button class='btn s o' onclick='pdfSyh()'>PDF A4</button><button class='btn s o' onclick='xlsSyh()'>Excel</button></div>`:''}
  <div class='st' style='margin-top:12px'><div class='card k'><small>Terkumpul</small><b style='font-size:18px'>${rp(tot)}</b></div><div class='card'><small>${adm?'Lunas bulan ini':'Total tunggakan'}</small><b style='display:block;font-size:${adm?'22':'16'}px;color:${!adm&&tgAll?'#dc2626':'inherit'}'>${adm?ln+'/'+a.length:rp(tgAll)}</b></div>${adm?`<div class='card' style='grid-column:1/-1'><small>Total tunggakan tahun ajaran (s.d. bulan ini)</small><b style='display:block;font-size:18px;color:${tgAll?'#dc2626':'inherit'}'>${rp(tgAll)}</b></div>`:''}</div>
  <div class='card' style='margin-top:12px'>${a.map(s=>{const p=paid(s.nis,bln),sisa=Math.max(T-p,0),tg=tunggak(s.nis),t=sisa===0?['Lunas','#16a34a']:p>0?['Kurang '+rp(sisa),'#d97706']:['Belum','#dc2626'];
-  return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)} · Bayar ${rp(p)}${tg>0?' · Tunggakan total '+rp(tg):''}</small></div><span class='tg' style='color:${t[1]}'>${t[0]}</span>${adm?`<button class='btn s o' data-t='syh' data-n='${esc(s.nis)}'>Bayar</button>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
+  const sm=syhSummary(s.nis),lib=isLiburBln(bln),stTxt=lib?['Libur','#0284c7']:t;
+  const nungTxt=sm.nung.length?` · Nunggak: ${sm.nung.map(bLblS).join(', ')} (${rp(tg)})`:'';
+  return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)} · Lunas ${sm.lunas}/${sm.tot} bln${nungTxt}</small></div><span class='tg' style='color:${stTxt[1]}'>${stTxt[0]}</span>${adm?`<button class='btn s o' data-t='syh' data-n='${esc(s.nis)}'>Bayar</button>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
 }
 async function setTarif(v){const k='syh_'+normBln(bln),n=Number(String(v).replace(/\D/g,''))||0;TARIF[k]=n;const r=await api('cfg_save',{k,v:n});toast(r.ok?'Tarif berlaku mulai bulan '+bln+'.':r.msg);render()}
 function modal(html,onsub){const m=document.createElement('div');m.className='mo';m.innerHTML=`<form>${html}<div class='er' id='fe'></div><button class='btn'>Simpan</button><button type='button' class='btn o' id='cx'>Batal</button></form>`;
  document.body.append(m);const cl=()=>m.remove();$('#cx').onclick=cl;m.onclick=e=>{if(e.target===m)cl()};
- m.querySelector('form').onsubmit=async e=>{e.preventDefault();const r=await onsub(Object.fromEntries(new FormData(e.target)));if(r&&!r.ok){$('#fe').textContent=r.msg;return}cl();toast('Tersimpan.');load()}}
+ m.querySelector('form').onsubmit=async e=>{e.preventDefault();const bt=e.target.querySelector('button.btn:not([type=button])'),ot=bt?bt.textContent:'Simpan';if(bt){if(bt.disabled)return;bt.disabled=true;bt.textContent='Menyimpan…'}try{const r=await onsub(Object.fromEntries(new FormData(e.target)),e.target);if(r&&!r.ok){$('#fe').textContent=r.msg;if(bt){bt.disabled=false;bt.textContent=ot}return}cl();toast('Tersimpan.');load()}catch(err){$('#fe').textContent='Terjadi kesalahan.';if(bt){bt.disabled=false;bt.textContent=ot}}}}
 function trx(k,n){
  if(k==='pel')return pelForm(n);
  if(k==='mdel')return mDel(n);
@@ -374,15 +393,45 @@ function trx(k,n){
  if(k==='udel')return uDel(n);
  if(k==='urst')return urst(n);
  const s=list.find(x=>normNis(x.nis)===normNis(n));if(!s)return;
- const T=tarifOf(bln),hist=PAY.filter(x=>normNis(x.nis)===normNis(n)&&normBln(x.bulan)===normBln(bln));
- modal(`<h2 style='margin:0'>Catat pembayaran syahriyyah</h2><small>${esc(s.nama)} · ${esc(s.kelas)} · ${esc(bln)} · Tarif ${rp(T)}</small>
- ${hist.length?`<div class='card' style='padding:8px 12px'><small style='color:var(--mu)'>Pembayaran bulan ini</small>${hist.map(x=>`<div class='row'><div class='i'><b>${rp(x.nominal)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.metode)}${x.oleh?' · '+esc(x.oleh):''}</small></div><button type='button' class='btn s o' data-void='${esc(x.id)}'>Batalkan</button></div>`).join('')}</div>`:''}
- <label>Nominal (Rp)<input name='nominal' inputmode='numeric' value='${Math.max(T-paid(n,bln),0)}' required></label>
+ const reqBase='REQ-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+ const all12=taAll12(),now=nowB(),sm=syhSummary(n);
+ const gridHtml=all12.map(b=>{
+  const lib=isLiburBln(b),T=tarifOf(b),p=paid(n,b),sisa=Math.max(T-p,0);
+  const cls=lib?'libur':p>=T?'lunas':p>0?'cicil':b<=now?'nunggak':'belum';
+  const lbl=lib?'Libur':p>=T?'Lunas':p>0?'Cicil':'-';
+  const dis=(lib||p>=T)?'disabled':'';
+  const chk=(!lib&&p<T&&b===normBln(bln))?'checked':'';
+  return `<label class='mcell ${cls}${chk?' sel':''}'><input type='checkbox' class='mbcb' value='${b}' data-sisa='${sisa}' ${dis} ${chk}><span>${bLblS(b)}</span><small>${lbl}</small></label>`;
+ }).join('');
+ const hist=PAY.filter(x=>normNis(x.nis)===normNis(n)&&normBln(x.bulan)===normBln(bln));
+ const defNom=isLiburBln(bln)?0:Math.max(tarifOf(bln)-paid(n,bln),0);
+ modal(`<h2 style='margin:0'>Bayar syahriyyah</h2><small>${esc(s.nama)} · ${esc(s.kelas)} · Lunas ${sm.lunas}/${sm.tot} bln</small>
+ <div style='margin-top:4px'><small style='color:var(--mu);font-weight:700'>Pilih bulan (bisa centang lebih dari 1)</small><div class='mgrid'>${gridHtml}</div></div>
+ ${hist.length?`<div class='card' style='padding:8px 12px'><small style='color:var(--mu)'>Pembayaran bulan ${esc(bln)}</small>${hist.map(x=>`<div class='row'><div class='i'><b>${rp(x.nominal)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.metode)}${x.oleh?' · '+esc(x.oleh):''}</small></div><button type='button' class='btn s o' data-void='${esc(x.id)}'>Batalkan</button></div>`).join('')}</div>`:''}
+ <label>Total Nominal (Rp)<input id='syhNom' name='nominal' inputmode='numeric' value='${defNom}' required></label>
  <label>Metode<select name='metode'><option>Tunai</option><option>Transfer</option></select></label>`,
- d=>{const nom=Number(String(d.nominal).replace(/\D/g,''));if(!nom)return{ok:0,msg:'Nominal harus lebih dari 0.'};
-  return api('syh_add',{d:{nominal:nom,metode:d.metode,nis:normNis(n),tgl:today(),bulan:normBln(bln)}})});
+ async (d,form)=>{
+  const cbs=[...form.querySelectorAll('.mbcb:checked')].map(x=>({b:x.value,sisa:+x.dataset.sisa||0}));
+  if(!cbs.length)return{ok:0,msg:'Pilih minimal 1 bulan.'};
+  let rem=Number(String(d.nominal).replace(/\D/g,''));
+  if(!rem)return{ok:0,msg:'Nominal harus lebih dari 0.'};
+  for(let i=0;i<cbs.length;i++){
+   if(rem<=0)break;
+   const x=cbs[i],pay=i===cbs.length-1?rem:Math.min(rem,x.sisa||rem);
+   rem-=pay;
+   const r=await api('syh_add',{d:{nominal:pay,metode:d.metode,nis:normNis(n),tgl:today(),bulan:normBln(x.b),req_id:reqBase+'-'+x.b}});
+   if(!r.ok)return r;
+  }
+  return{ok:1};
+ });
+ document.querySelectorAll('.mo .mbcb').forEach(cb=>cb.onchange=()=>{
+  cb.closest('.mcell').classList.toggle('sel',cb.checked);
+  const tot=[...document.querySelectorAll('.mo .mbcb:checked')].reduce((a,x)=>a+(+x.dataset.sisa||0),0);
+  const inp=$('#syhNom');if(inp)inp.value=tot;
+ });
  document.querySelectorAll('.mo [data-void]').forEach(b=>b.onclick=async()=>{
   if(b.dataset.k!=='1'){b.dataset.k='1';b.textContent='Yakin batalkan?';return}
+  b.disabled=true;
   const r=await api('syh_del',{id:b.dataset.void});toast(r.ok?'Pembayaran dibatalkan.':r.msg);document.querySelector('.mo').remove();load()});
 }
 function urst(u){modal(`<h2 style='margin:0'>Reset password</h2><small>Akun: ${esc(u)}</small><label>Password baru (min. 6 karakter)<input name='pw' required minlength='6'></label>`,d=>api('pwd_reset',{username:u,newPwd:d.pw}))}
@@ -553,6 +602,7 @@ async function addGuru(){const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-
 async function delGuru(id){await api('guru_del',{id_guru:id});toast('Guru dihapus.');pgGuru();}
 
 /* ===== Pengaturan (Admin) ===== */
+async function saveLiburBln(){const v=[...document.querySelectorAll('.lbcb:checked')].map(x=>x.value).join(',');TARIF.bln_libur=v;const r=await api('cfg_save',{k:'bln_libur',v});toast(r.ok?'Bulan libur disimpan.':r.msg);pgSet()}
 async function saveJP(){const v=$('#jpTxt').value.trim();const r=await api('cfg_save',{k:'jp',v});if(r.ok){TARIF.jp=v;toast('Jenis pelanggaran disimpan.')}else toast(r.msg)}
 function pgAkun(){shell('Akun Saya',`<div class='sec'><div class='card'><b>${esc(me.nama)}</b><br><small style='color:var(--mu)'>Peran: ${esc(me.role)}</small></div><h2>Ganti Password</h2><div class='card'><label class='lb'>Password lama<input id='pwOld' type='password'></label><div class='two' style='margin-top:8px'><label class='lb'>Baru (min. 6)<input id='pwNew' type='password'></label><label class='lb'>Ulangi<input id='pwConf' type='password'></label></div><button class='btn s' style='margin-top:10px' onclick='gantiPwd()'>Simpan</button></div></div>`)}
 async function cfgS(k,v){TARIF[k]=k==='ta'?String(v).trim():Number(v)||0;await api('cfg_save',{k,v:TARIF[k]});toast('Pengaturan disimpan.')}
@@ -564,7 +614,8 @@ async function addPengurus(){const n=$('#pgNama').value.trim(),u=$('#pgUser').va
 async function uDel(u){if(udk!==u){udk=u;toast('Tekan Hapus sekali lagi.');return}udk='';const r=await api('user_del',{username:u});toast(r.ok?'Akun dihapus.':r.msg);USERS=(await api('users')).data||[];pgSet()}
 function pgSet(){
  const pgList=(USERS||[]).filter(u=>u.role==='pengurus');
- shell('Pengaturan',`<div class='sec'><div class='card'><b>Tahun ajaran & penilaian</b><div class='two' style='margin-top:10px'><label class='lb'>Tahun ajaran<input value='${esc(TARIF.ta)}' onchange="cfgS('ta',this.value)"></label><label class='lb'>KKM<input type='number' value='${TARIF.kkm}' onchange="cfgS('kkm',this.value)"></label><label class='lb'>Bulan mulai tahun ajaran (1-12)<input type='number' min='1' max='12' value='${TARIF.bln_mulai||7}' onchange="cfgS('bln_mulai',this.value)"></label></div></div>
+ shell('Pengaturan',`<div class='sec'><div class='card'><b>Tahun ajaran & penilaian</b><div class='two' style='margin-top:10px'><label class='lb'>Tahun ajaran<input value='${esc(TARIF.ta)}' onchange="cfgS('ta',this.value)"></label><label class='lb'>KKM<input type='number' value='${TARIF.kkm}' onchange="cfgS('kkm',this.value)"></label><label class='lb'>Bulan mulai tahun ajaran (1-12)<input type='number' min='1' max='12' value='${TARIF.bln_mulai||7}' onchange="cfgS('bln_mulai',this.value)"></label></div>
+ <div style='margin-top:12px'><small style='color:var(--mu);font-weight:700'>Bulan Libur / Bebas Syahriyyah (Rp 0)</small><div class='mgrid' style='margin-top:6px'>${taAll12().map(b=>{const on=isLiburBln(b);return `<label class='mcell ${on?'libur sel':'belum'}'><input type='checkbox' class='lbcb' value='${b}' ${on?'checked':''} onchange='saveLiburBln()'><span>${bLblS(b)}</span><small>${on?'Libur':'Aktif'}</small></label>`}).join('')}</div></div></div>
  <h2>Jenis pelanggaran & poin</h2><div class='card'><label class='lb'>Satu baris satu jenis, format: Nama|poin<textarea id='jpTxt' rows='8' style='width:100%;padding:12px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);font-size:13px'>${esc(jpList().map(x=>x[0]+'|'+x[1]).join('\n'))}</textarea></label><button class='btn s' style='margin-top:10px' onclick='saveJP()'>Simpan jenis pelanggaran</button></div>
  <h2>Akun Pengurus</h2><div class='card'><div class='two'><label class='lb'>Nama<input id='pgNama'></label><label class='lb'>Username<input id='pgUser'></label></div><label class='lb' style='margin-top:8px'>Password<input id='pgPass'></label><button class='btn s' style='margin-top:10px' onclick='addPengurus()'>Buat Akun</button>${pgList.map(u=>`<div class='row'><div class='i'><b>${esc(u.nama)}</b><small>${esc(u.username)}</small></div><button class='btn s o' data-t='urst' data-n='${esc(u.username)}'>Reset PW</button><button class='btn s o' data-t='udel' data-n='${esc(u.username)}'>Hapus</button></div>`).join('')}</div>
  
