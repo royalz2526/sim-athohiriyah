@@ -24,7 +24,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 .sec{padding:16px 18px}.hi{display:flex;gap:12px;align-items:center}.hi img{width:52px;height:52px}
 .hi small{color:var(--mu);display:block}.hi strong{font-size:17px}
 .sr{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.sr input{flex:1;min-width:140px;padding:13px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--cd)}
-.menu{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.mu-only{display:none}.menu{display:none;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
 .menu button{background:none;color:var(--tx);font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:6px}
 .menu i{width:58px;height:58px;border-radius:50%;background:color-mix(in srgb,var(--c) 13%,var(--cd));border:1px solid color-mix(in srgb,var(--c) 25%,var(--cd));color:var(--c);display:grid;place-items:center;font-style:normal;box-shadow:0 6px 14px color-mix(in srgb,var(--c) 18%,transparent)}
 svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.nav svg.i{width:23px;height:23px}.ib svg.i{width:19px;height:19px}.nav .mid svg.i{width:28px;height:28px}
@@ -88,7 +88,7 @@ h2{font-size:16px;font-weight:800;margin:18px 0 10px}
  body.in .card{padding:18px 20px;border-radius:20px}
  body.in .st{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
  body.in .cols{display:grid;grid-template-columns:3fr 2fr;gap:24px;align-items:start}
- body.in .menu{grid-template-columns:repeat(6,1fr);gap:14px}
+ body.in .mu-only{display:block}body.in .menu{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
  body.in .menu button{background:var(--cd);border:1px solid var(--ln);border-radius:20px;padding:16px 6px 12px;transition:transform .15s,box-shadow .15s}
  body.in .menu button:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(0,0,0,.12)}
  body.in #sl{display:none}
@@ -634,7 +634,7 @@ function pgHome(){
  ${menu}${instCard}
  <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div><div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>
  <div class="card"><small>Putra</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='L').length}</b></div><div class="card"><small>Putri</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='P').length}</b></div>${adm?`<div class="card"><small>Syahriyyah lunas</small><b style="display:block;font-size:22px">${sLunas()}</b></div><div class="card"><small>Terkumpul bulan ini</small><b style="display:block;font-size:16px;margin-top:6px">${rp(sTot())}</b></div>`:''}</div></div>`
- :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2>Menu Utama</h2>${menu}${instCard}</div>`;
+ :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2 class='mu-only'>Menu Utama</h2>${menu}${instCard}</div>`;
  shell('Dashboard Pondok',body);
 }
 const rowS=s=>`<div class="row"><div class="av">${esc(s.nama[0])}</div><div class="i"><b>${esc(s.nama)}</b><small>NIS ${esc(s.nis)} · ${esc(s.jk)} · ${esc(s.kelas)}</small></div><span class="tg">${esc(s.status)}</span></div>`;
