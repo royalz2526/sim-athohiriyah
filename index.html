@@ -145,6 +145,13 @@ const normTgl=t=>{
   const d=new Date(s);
   return isNaN(d)?s.slice(0,10):d.toLocaleDateString('sv-SE');
 };
+const normJam=j=>{
+  if(!j)return '-';
+  const s=String(j).trim().replace(/^'/,'');
+  if(/^\d{1,2}:\d{2}/.test(s))return s.slice(0,5);
+  const d=new Date(s);
+  return isNaN(d)?s:d.toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
+};
 
 const KLS=[
   'TSN 1 A','TSN 1 B','TSN 1 C',
@@ -260,7 +267,7 @@ async function pgAbsen(){
  if(!canEdit()){
   const s=list[0];if(!s)return shell('Absensi','<div class="sec em">Data anak tidak ditemukan.</div>');
   const r=await api('abs_wali',{nis:s.nis}),items=(r.data||[]).slice().reverse();
-  shell('Riwayat Absensi',`<div class='sec'><div class='card'><b>${esc(s.nama)}</b><small style='color:var(--mu);display:block'>${esc(s.kelas)}</small>${items.map(x=>`<div class='row'><div class='i'><b>${esc(x.kegiatan)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.jam||'-')}</small></div><span class='tg'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada riwayat absensi.</div>'}</div></div>`);
+  shell('Riwayat Absensi',`<div class='sec'><div class='card'><b>${esc(s.nama)}</b><small style='color:var(--mu);display:block'>${esc(s.kelas)}</small>${items.map(x=>`<div class='row'><div class='i'><b>${esc(x.kegiatan)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.jam?normJam(x.jam):'-')}</small></div><span class='tg'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada riwayat absensi.</div>'}</div></div>`);
   return;
  }
  tgl=tgl||today();const r=await api('abs_get',{tgl,keg});
@@ -280,7 +287,7 @@ function alist(){
   ?`<div class='card' style='margin-top:10px;border-color:#16a34a;color:#16a34a;font-weight:700;text-align:center'>✅ Hari ini sudah diabsen semua (${target.length}/${target.length} santri)</div>`
   :`<p style='margin-top:10px;color:var(--mu);font-size:13px'>Belum diabsen: <b>${belum.length}</b> dari ${target.length} santri</p>`;
  $('#al').innerHTML=target.map(s=>{const n=normNis(s.nis),c=(ab[n]||{}).s,j=(ab[n]||{}).j;
-  return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)}${j?' · '+j:''}</small></div><div class='ch'>${['H','I','S','A'].map(k=>`<button class='${c===k||(k==='H'&&c==='T')?'on '+(c==='T'?'T':k):''}' data-n='${esc(n)}' data-k='${k}'>${k}</button>`).join('')}</div></div>`}).join('')||'<div class="em">Belum ada santri aktif pada filter ini.</div>';
+  return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)}${j?' · '+esc(normJam(j)):''}</small></div><div class='ch'>${['H','I','S','A'].map(k=>`<button class='${c===k||(k==='H'&&c==='T')?'on '+(c==='T'?'T':k):''}' data-n='${esc(n)}' data-k='${k}'>${k}</button>`).join('')}</div></div>`}).join('')||'<div class="em">Belum ada santri aktif pada filter ini.</div>';
  const n={};target.forEach(s=>{const st=(ab[normNis(s.nis)]||{}).s;if(st)n[st]=(n[st]||0)+1});
  $('#sm').textContent=Object.keys(ST).map(k=>ST[k]+' '+(n[k]||0)).join(' · ');
 }
@@ -332,7 +339,7 @@ async function scan(c){
  const t=today(),g=await api('abs_get',{tgl:t,keg}),off=netErr(g);
  if(!g.ok&&!off){o.innerHTML='<div class="card er">'+esc(g.msg)+'</div>';return}
  const cur={};Object.entries(g.data||{}).forEach(([k,v])=>cur[normNis(k)]=v);
- if(cur[c]){o.innerHTML=res(s,'Sudah absen pukul '+cur[c].j,'#d97706');return}
+ if(cur[c]){o.innerHTML=res(s,'Sudah absen pukul '+normJam(cur[c].j),'#d97706');return}
  const st=hm()>plus(kg().m,TOL)?'T':'H',item={tgl:t,keg,items:{[c]:{s:st,j:hm()}}};
  const r=off?{ok:0,msg:'Tidak bisa terhubung'}:await api('abs_save',item);
  if(r.ok){beep();o.innerHTML=res(s,ST[st]+' · '+hm(),st==='H'?'#16a34a':'#d97706');return}
@@ -422,7 +429,7 @@ async function muatRekapGuru() {
     if (!rec[id]) rec[id] = { _nama: x.nama_guru || id };
     if (!rec[id][d]) rec[id][d] = [];
     const st = String(x.status || '').toUpperCase().slice(0, 1);
-    const jam = x.jam ? String(x.jam).slice(0, 5) : '';
+    const jam = x.jam ? normJam(x.jam) : '';
     rec[id][d].push({ st, jam, keg: x.kegiatan || '' });
   });
   _rekapGuruData = rec;
@@ -495,7 +502,7 @@ async function pdfGuru() {
     if (!rec[id]) rec[id] = {};
     if (!rec[id][d]) rec[id][d] = [];
     const st = String(x.status || '').toUpperCase().slice(0, 1);
-    const jam = x.jam ? String(x.jam).slice(0, 5) : '';
+    const jam = x.jam ? normJam(x.jam) : '';
     rec[id][d].push({ st, jam, keg: x.kegiatan || '' });
   });
 
@@ -771,7 +778,7 @@ async function addSilabus(){const k=$('#slK').value,m=$('#slM').value.trim(),u=$
  if(!/^https?:\/\//i.test(u)){toast('Link harus diawali http:// atau https://');return}const r=await api('silabus_add',{d:{kelas:k,mapel:m,url:u}});toast(r.ok?'Silabus ditambahkan.':r.msg);pgSilabus();}
 async function delSilabus(id){await api('silabus_del',{id});toast('Silabus dihapus.');pgSilabus();}
 
-const guruRecap=abG=>`<b>Rekap Hari Ini (${esc(keg)})</b>${abG.map(x=>`<div class='row'><div class='i'><b>${esc(x.nama_guru)}</b><small>ID: ${esc(String(x.id_guru).replace(/^'/,''))} · Masuk: ${esc(x.jam)}</small></div><span class='tg' style='color:${x.status==='H'?'#16a34a':'#d97706'}'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada guru absen di jadwal ini.</div>'}`;
+const guruRecap=abG=>`<b>Rekap Hari Ini (${esc(keg)})</b>${abG.map(x=>`<div class='row'><div class='i'><b>${esc(x.nama_guru)}</b><small>ID: ${esc(String(x.id_guru).replace(/^'/,''))} · Masuk: ${esc(normJam(x.jam))}</small></div><span class='tg' style='color:${x.status==='H'?'#16a34a':'#d97706'}'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada guru absen di jadwal ini.</div>'}`;
 async function pgGuru(){
  if(!KEG_GURU.includes(keg))keg=KEG_GURU[0];
  const t=today(),gr=(await api('guru_list')).data||[],abG=(await api('abs_guru_get',{tgl:t,keg})).data||[];
