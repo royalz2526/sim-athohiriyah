@@ -667,7 +667,11 @@ const MENU_ALL=[
  ['gear','Pengaturan','set','#475569','Sistem'],['user','Akun Saya','akun','#64748b','Sistem']
 ];
 const ROLE_PENG=['absen','qr','guru','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];
-const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));
+```[cite: 3]
+
+### 2. Hapus `'guru',` dari dalamnya
+```javascript
+const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));
 const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
 function openMenu(){
  const m=document.createElement('div');m.className='mo mpop';
