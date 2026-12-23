@@ -666,13 +666,8 @@ const MENU_ALL=[
  ['news','Berita','berita','#ea580c','Informasi'],['info','Profil','profil','#0d9488','Informasi'],
  ['gear','Pengaturan','set','#475569','Sistem'],['user','Akun Saya','akun','#64748b','Sistem']
 ];
-const ROLE_PENG=['absen','qr','guru','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];
-```[cite: 3]
-
-### 2. Hapus `'guru',` dari dalamnya
-```javascript
-const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));
-const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
+const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];
+const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
 function openMenu(){
  const m=document.createElement('div');m.className='mo mpop';
  m.innerHTML=`<div class="mpcard" role="dialog" aria-label="Menu cepat"><div class="mphead"><b>Semua menu</b><button type="button" class="mpclose" id="mx" aria-label="Tutup">&times;</button></div><div class="mpgrid">${menuRole().map(x=>`<button type="button" data-go="${x[2]}"><i style="--c:${x[3]}">${ic(x[0])}</i>${x[1]}</button>`).join('')}</div></div>`;
