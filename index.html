@@ -347,7 +347,7 @@ function kartu(n){
  if(window.QRCode)new QRCode($('#qq'),{text:String(s.nis),width:180,height:180});else $('#qq').textContent='QR gagal dimuat.';
 }
 
- function kartuGuru(id, nama) {
+function kartuGuru(id, nama) {
   const m = document.createElement('div');
   m.className = 'mo';
   m.innerHTML = `<form style='text-align:center'>
@@ -363,6 +363,113 @@ function kartu(n){
   if (window.QRCode) new QRCode($('#qq'), { text: String(id), width: 180, height: 180 });
   else $('#qq').textContent = 'QR gagal dimuat.';
 }
+
+async function dlGuruCsv(bln) {
+  const b = bln || $('#grBln')?.value || new Date().toISOString().slice(0, 7);
+  const r = await api('abs_guru_bulan', { bln: b });
+  if (!r.ok) { toast(r.msg || 'Gagal memuat data.'); return; }
+  const gList = await api('guru_list');
+  const gurus = (gList.ok && gList.data) ? gList.data : [];
+  const rows = r.data || [];
+
+  const map = {};
+  gurus.forEach(g => {
+    const id = String(g.id_guru || '').replace(/^'/, '').trim();
+    map[id] = { id, nama: g.nama, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
+  });
+  rows.forEach(x => {
+    const id = x.id_guru;
+    if (!map[id]) map[id] = { id, nama: x.nama_guru, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
+    const st = String(x.status || '').toUpperCase();
+    if (st === 'H' || st === 'HADIR') map[id].H++;
+    else if (st === 'T' || st === 'TELAT') map[id].T++;
+    else if (st === 'I' || st === 'IZIN') map[id].I++;
+    else if (st === 'S' || st === 'SAKIT') map[id].S++;
+    else if (st === 'A' || st === 'ALPA') map[id].A++;
+    map[id].total++;
+  });
+
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    ['REKAP ABSENSI GURU BULAN ' + b].map(q).join(','),
+    ['ID Guru', 'Nama Guru', 'Hadir (H)', 'Telat (T)', 'Izin (I)', 'Sakit (S)', 'Alpa (A)', 'Total Sesi'].map(q).join(',')
+  ];
+  Object.values(map).forEach(m => {
+    lines.push([m.id, m.nama, m.H, m.T, m.I, m.S, m.A, m.total].map(q).join(','));
+  });
+
+  lines.push('');
+  lines.push(['RINCIAN KEHADIRAN'].map(q).join(','));
+  lines.push(['Tanggal', 'Kegiatan', 'ID Guru', 'Nama Guru', 'Status', 'Jam'].map(q).join(','));
+  rows.forEach(x => {
+    lines.push([x.tgl, x.kegiatan, x.id_guru, x.nama_guru, x.status, x.jam].map(q).join(','));
+  });
+
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `Rekap_Absensi_Guru_${b}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('File CSV berhasil diunduh.');
+}
+
+async function muatRekapGuru() {
+  const b = $('#grBln')?.value || new Date().toISOString().slice(0, 7);
+  const box = $('#grRekapBox');
+  if (!box) return;
+  box.innerHTML = '<small>Memuat rekap…</small>';
+  const [rg, rd] = await Promise.all([api('guru_list'), api('abs_guru_bulan', { bln: b })]);
+  if (!rd.ok) { box.innerHTML = `<small>${esc(rd.msg || 'Gagal memuat.')}</small>`; return; }
+
+  const map = {};
+  (rg.data || []).forEach(g => {
+    const id = String(g.id_guru || '').replace(/^'/, '').trim();
+    map[id] = { id, nama: g.nama, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
+  });
+  (rd.data || []).forEach(x => {
+    const id = x.id_guru;
+    if (!map[id]) map[id] = { id, nama: x.nama_guru, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
+    const st = String(x.status || '').toUpperCase();
+    if (st === 'H' || st === 'HADIR') map[id].H++;
+    else if (st === 'T' || st === 'TELAT') map[id].T++;
+    else if (st === 'I' || st === 'IZIN') map[id].I++;
+    else if (st === 'S' || st === 'SAKIT') map[id].S++;
+    else if (st === 'A' || st === 'ALPA') map[id].A++;
+    map[id].total++;
+  });
+
+  const listG = Object.values(map);
+  if (!listG.length) { box.innerHTML = '<small>Belum ada data guru.</small>'; return; }
+
+  box.innerHTML = `<div style='overflow-x:auto'>
+    <table style='width:100%;border-collapse:collapse;font-size:13px'>
+      <thead>
+        <tr style='text-align:left;border-bottom:1px solid var(--ln)'>
+          <th style='padding:6px'>Nama Guru</th>
+          <th style='padding:6px;text-align:center'>H</th>
+          <th style='padding:6px;text-align:center'>T</th>
+          <th style='padding:6px;text-align:center'>I</th>
+          <th style='padding:6px;text-align:center'>S</th>
+          <th style='padding:6px;text-align:center'>A</th>
+          <th style='padding:6px;text-align:center'>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${listG.map(m => `<tr style='border-bottom:1px solid var(--ln)'>
+          <td style='padding:6px'>${esc(m.nama)}<br><small style='opacity:.7'>${esc(m.id)}</small></td>
+          <td style='padding:6px;text-align:center'>${m.H}</td>
+          <td style='padding:6px;text-align:center'>${m.T}</td>
+          <td style='padding:6px;text-align:center'>${m.I}</td>
+          <td style='padding:6px;text-align:center'>${m.S}</td>
+          <td style='padding:6px;text-align:center'>${m.A}</td>
+          <td style='padding:6px;text-align:center'><b>${m.total}</b></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
 /* ===== Syahriyyah + Tunggakan ===== */
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const nowB=()=>today().slice(0,7);
@@ -464,7 +571,7 @@ function pgPel(){
  <h2>Riwayat terbaru</h2><div class='card'>${PEL.filter(x=>nisSet.has(normNis(x.nis))).slice(-10).reverse().map(x=>{const s=list.find(y=>normNis(y.nis)===normNis(x.nis))||{nama:x.nis};return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.jenis)}${x.sanksi?' · '+esc(x.sanksi):''}${x.oleh?' · oleh '+esc(x.oleh):''}</small></div><b>+${esc(x.poin)}</b>${adm&&x.id?`<button class='btn s o' data-pdel='${esc(x.id)}'>Hapus</button>`:''}</div>`}).join('')||'<div class="em">Belum ada catatan pelanggaran.</div>'}</div></div>`);
 }
 async function pelDel(id,b){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Yakin?';return}b.disabled=true;b.textContent='Menghapus…';const r=await api('pel_del',{id:String(id||'').trim()});toast(r.ok?'Catatan dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)load();else{b.disabled=false;b.dataset.ok='';b.textContent='Hapus'}}
- function pelForm(n){
+function pelForm(n){
  const s=list.find(x=>normNis(x.nis)===normNis(n));if(!s)return;const JP=jpList();
  modal(`<h2 style='margin:0'>Catat pelanggaran</h2><small>${esc(s.nama)} · ${esc(s.kelas)} · poin ${poin(n)}</small>
  <label>Jenis<select name='jenis'>${JP.map(j=>`<option>${esc(j[0])}</option>`).join('')}</select></label>
@@ -526,45 +633,45 @@ const DEFAULT_TATIB = `BAB I — KETENTUAN UMUM
 Pasal 1 — Tujuan: Membentuk santri yang beriman, berakhlakul karimah, disiplin, mandiri, dan bertanggung jawab.
 
 BAB IV — SISTEM POIN PELANGGARAN
-• A3 Tidak melaksanakan piket: 15 poin
-• A4 Membuang sampah sembarangan: 10 poin
-• A5 Pakaian/atribut tidak sesuai ketentuan: 10 poin
-• B1 Tidak salat berjamaah tanpa uzur: 30 poin
-• B2 Tidak mengikuti pengajian wajib tanpa izin: 40 poin
-• B3 Mengganggu kegiatan belajar: 30 poin
-• B4 Berkata kasar atau tidak sopan: 40 poin
-• B5 Berbohong kepada pengurus: 50 poin
-• B6 Tidak melaksanakan arahan pengurus: 50 poin
-• B7 Keluar kamar jam istirahat tanpa izin: 25 poin
-• C1 Keluar area pondok tanpa izin: 100 poin
-• C2 Membawa/menggunakan HP tanpa izin: 100 poin
-• C3 Membolos kegiatan wajib berulang: 100 poin
-• C4 Merokok/membawa rokok: 150 poin
-• C5 Menghina santri lain: 100 poin
-• C6 Perundungan verbal berulang: 150 poin
-• C7 Merusak fasilitas sengaja: 150 poin
-• C8 Menyebarkan fitnah: 150 poin
-• D1 Menginap di luar tanpa izin: 300 poin
-• D2 Perkelahian fisik: 300 poin
-• D3 Pencurian terbukti: 400 poin
-• D4 Perundungan fisik: 400 poin
-• D5 Alkohol: 400 poin
-• D6 Pemerasan: 400 poin
-• D7 Ancaman serius: 300 poin
-• D8 Memalsukan surat izin: 200 poin
-• D9 Merusak fasilitas serius: 300 poin
-• E1–E6 Narkotika, kekerasan seksual/fisik berat, senjata, pembakaran: 1.000 poin
-• E7–E9 Pemerasan/perundungan berat, mengorganisasi kekerasan: 750 poin
+- A3 Tidak melaksanakan piket: 15 poin
+- A4 Membuang sampah sembarangan: 10 poin
+- A5 Pakaian/atribut tidak sesuai ketentuan: 10 poin
+- B1 Tidak salat berjamaah tanpa uzur: 30 poin
+- B2 Tidak mengikuti pengajian wajib tanpa izin: 40 poin
+- B3 Mengganggu kegiatan belajar: 30 poin
+- B4 Berkata kasar atau tidak sopan: 40 poin
+- B5 Berbohong kepada pengurus: 50 poin
+- B6 Tidak melaksanakan arahan pengurus: 50 poin
+- B7 Keluar kamar jam istirahat tanpa izin: 25 poin
+- C1 Keluar area pondok tanpa izin: 100 poin
+- C2 Membawa/menggunakan HP tanpa izin: 100 poin
+- C3 Membolos kegiatan wajib berulang: 100 poin
+- C4 Merokok/membawa rokok: 150 poin
+- C5 Menghina santri lain: 100 poin
+- C6 Perundungan verbal berulang: 150 poin
+- C7 Merusak fasilitas sengaja: 150 poin
+- C8 Menyebarkan fitnah: 150 poin
+- D1 Menginap di luar tanpa izin: 300 poin
+- D2 Perkelahian fisik: 300 poin
+- D3 Pencurian terbukti: 400 poin
+- D4 Perundungan fisik: 400 poin
+- D5 Alkohol: 400 poin
+- D6 Pemerasan: 400 poin
+- D7 Ancaman serius: 300 poin
+- D8 Memalsukan surat izin: 200 poin
+- D9 Merusak fasilitas serius: 300 poin
+- E1–E6 Narkotika, kekerasan seksual/fisik berat, senjata, pembakaran: 1.000 poin
+- E7–E9 Pemerasan/perundungan berat, mengorganisasi kekerasan: 750 poin
 
 BAB V — TAHAP PEMBINAAN & SANKSI
-• 5–99: Teguran lisan, nasihat & pencatatan
-• 100–199: Teguran tertulis & pembinaan wali asrama
-• 200–349: SP I
-• 350–499: SP II & pemanggilan wali
-• 500–649: SP III & pembinaan intensif
-• 650–799: Surat pernyataan terakhir bersama wali
-• 800–999: Sidang disiplin & risiko pemberhentian
-• ≥ 1.000: Usulan pemberhentian setelah sidang & keputusan Pengasuh`;
+- 5–99: Teguran lisan, nasihat & pencatatan
+- 100–199: Teguran tertulis & pembinaan wali asrama
+- 200–349: SP I
+- 350–499: SP II & pemanggilan wali
+- 500–649: SP III & pembinaan intensif
+- 650–799: Surat pernyataan terakhir bersama wali
+- 800–999: Sidang disiplin & risiko pemberhentian
+- ≥ 1.000: Usulan pemberhentian setelah sidang & keputusan Pengasuh`;
 
 function pgTatib(){
  const isi=TARIF.tatib||DEFAULT_TATIB;
@@ -603,7 +710,16 @@ async function pgGuru(){
   ${isAdm()?`<div class='card' style='margin-top:12px'><b>Tambah Data Guru</b><div class='two' style='margin-top:8px'><label class='lb'>ID Barcode<input id='ngId' placeholder='G001'></label><label class='lb'>Nama Guru<input id='ngNm'></label></div><button class='btn s' style='margin-top:10px' onclick='addGuru()'>Simpan Guru</button>${gr.length?`<div style='margin-top:10px'>${gr.map(g=>`<div class='row'><div class='i'><b>${esc(g.nama)}</b><small>ID: ${esc(String(g.id_guru).replace(/^'/,''))}</small></div><div style='display:flex;gap:6px'>
   <button class='btn s o' onclick="kartuGuru('${esc(String(g.id_guru).replace(/^'/,''))}','${esc(g.nama)}')">QR</button>
   <button class='btn s o' onclick="delGuru('${esc(String(g.id_guru).replace(/^'/,''))}')">Hapus</button>
-</div></div>`).join('')}</div>`:''}</div>`:''}
+</div></div>`).join('')}</div>`:''}</div>
+  <div class='card' style='margin-top:12px'>
+   <h3 style='margin:0 0 8px'>Rekap Bulanan Guru</h3>
+   <div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px'>
+    <input type='month' id='grBln' value='${nowB()}' onchange='muatRekapGuru()' style='flex:1;min-width:140px'>
+    <button type='button' class='btn s o' onclick='muatRekapGuru()'>Tampilkan</button>
+    <button type='button' class='btn s' onclick='dlGuruCsv()'>Download CSV</button>
+   </div>
+   <div id='grRekapBox'><small>Pilih bulan lalu klik <b>Tampilkan</b>.</small></div>
+  </div>`:''}
  </div>`);
 }
 async function scanGuru(id){
@@ -667,7 +783,8 @@ const MENU_ALL=[
  ['gear','Pengaturan','set','#475569','Sistem'],['user','Akun Saya','akun','#64748b','Sistem']
 ];
 const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];
-const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
+const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));
+const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
 function openMenu(){
  const m=document.createElement('div');m.className='mo mpop';
  m.innerHTML=`<div class="mpcard" role="dialog" aria-label="Menu cepat"><div class="mphead"><b>Semua menu</b><button type="button" class="mpclose" id="mx" aria-label="Tutup">&times;</button></div><div class="mpgrid">${menuRole().map(x=>`<button type="button" data-go="${x[2]}"><i style="--c:${x[3]}">${ic(x[0])}</i>${x[1]}</button>`).join('')}</div></div>`;
