@@ -364,110 +364,149 @@ function kartuGuru(id, nama) {
   else $('#qq').textContent = 'QR gagal dimuat.';
 }
 
-async function dlGuruCsv(bln) {
-  const b = bln || $('#grBln')?.value || new Date().toISOString().slice(0, 7);
-  const r = await api('abs_guru_bulan', { bln: b });
-  if (!r.ok) { toast(r.msg || 'Gagal memuat data.'); return; }
-  const gList = await api('guru_list');
-  const gurus = (gList.ok && gList.data) ? gList.data : [];
-  const rows = r.data || [];
-
-  const map = {};
-  gurus.forEach(g => {
-    const id = String(g.id_guru || '').replace(/^'/, '').trim();
-    map[id] = { id, nama: g.nama, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
-  });
-  rows.forEach(x => {
-    const id = x.id_guru;
-    if (!map[id]) map[id] = { id, nama: x.nama_guru, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
-    const st = String(x.status || '').toUpperCase();
-    if (st === 'H' || st === 'HADIR') map[id].H++;
-    else if (st === 'T' || st === 'TELAT') map[id].T++;
-    else if (st === 'I' || st === 'IZIN') map[id].I++;
-    else if (st === 'S' || st === 'SAKIT') map[id].S++;
-    else if (st === 'A' || st === 'ALPA') map[id].A++;
-    map[id].total++;
-  });
-
-  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [
-    ['REKAP ABSENSI GURU BULAN ' + b].map(q).join(','),
-    ['ID Guru', 'Nama Guru', 'Hadir (H)', 'Telat (T)', 'Izin (I)', 'Sakit (S)', 'Alpa (A)', 'Total Sesi'].map(q).join(',')
-  ];
-  Object.values(map).forEach(m => {
-    lines.push([m.id, m.nama, m.H, m.T, m.I, m.S, m.A, m.total].map(q).join(','));
-  });
-
-  lines.push('');
-  lines.push(['RINCIAN KEHADIRAN'].map(q).join(','));
-  lines.push(['Tanggal', 'Kegiatan', 'ID Guru', 'Nama Guru', 'Status', 'Jam'].map(q).join(','));
-  rows.forEach(x => {
-    lines.push([x.tgl, x.kegiatan, x.id_guru, x.nama_guru, x.status, x.jam].map(q).join(','));
-  });
-
-  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `Rekap_Absensi_Guru_${b}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  toast('File CSV berhasil diunduh.');
-}
-
 async function muatRekapGuru() {
-  const b = $('#grBln')?.value || new Date().toISOString().slice(0, 7);
+  const b = $('#grBln')?.value || nowB();
   const box = $('#grRekapBox');
   if (!box) return;
   box.innerHTML = '<small>Memuat rekap…</small>';
+
+  const [y, m] = b.split('-').map(Number);
+  const nd = new Date(y, m, 0).getDate();
   const [rg, rd] = await Promise.all([api('guru_list'), api('abs_guru_bulan', { bln: b })]);
   if (!rd.ok) { box.innerHTML = `<small>${esc(rd.msg || 'Gagal memuat.')}</small>`; return; }
 
-  const map = {};
-  (rg.data || []).forEach(g => {
-    const id = String(g.id_guru || '').replace(/^'/, '').trim();
-    map[id] = { id, nama: g.nama, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
-  });
-  (rd.data || []).forEach(x => {
-    const id = x.id_guru;
-    if (!map[id]) map[id] = { id, nama: x.nama_guru, H: 0, T: 0, I: 0, S: 0, A: 0, total: 0 };
-    const st = String(x.status || '').toUpperCase();
-    if (st === 'H' || st === 'HADIR') map[id].H++;
-    else if (st === 'T' || st === 'TELAT') map[id].T++;
-    else if (st === 'I' || st === 'IZIN') map[id].I++;
-    else if (st === 'S' || st === 'SAKIT') map[id].S++;
-    else if (st === 'A' || st === 'ALPA') map[id].A++;
-    map[id].total++;
+  const gurus = (rg.data || []).slice().sort((a, c) => String(a.nama).localeCompare(String(c.nama)));
+  const rows = rd.data || [];
+
+  const rec = {};
+  rows.forEach(x => {
+    const id = String(x.id_guru || '').replace(/^'/, '').trim();
+    const d = +normTgl(x.tgl).slice(8, 10);
+    if (!rec[id]) rec[id] = {};
+    if (!rec[id][d]) rec[id][d] = [];
+    const st = String(x.status || '').toUpperCase().slice(0, 1);
+    const jam = x.jam ? String(x.jam).slice(0, 5) : '';
+    rec[id][d].push({ st, jam, keg: x.kegiatan || '' });
   });
 
-  const listG = Object.values(map);
-  if (!listG.length) { box.innerHTML = '<small>Belum ada data guru.</small>'; return; }
+  if (!gurus.length) { box.innerHTML = '<small>Belum ada data guru.</small>'; return; }
 
-  box.innerHTML = `<div style='overflow-x:auto'>
-    <table style='width:100%;border-collapse:collapse;font-size:13px'>
+  const days = [...Array(nd)].map((_, i) => i + 1);
+  const stClr = { H: '#16a34a', T: '#d97706', I: '#2563eb', S: '#7c3aed', A: '#dc2626' };
+
+  box.innerHTML = `<div style='overflow-x:auto;border:1px solid var(--ln);border-radius:12px'>
+    <table style='width:max-content;min-width:100%;border-collapse:collapse;font-size:11.5px'>
       <thead>
-        <tr style='text-align:left;border-bottom:1px solid var(--ln)'>
-          <th style='padding:6px'>Nama Guru</th>
+        <tr style='background:var(--bg);border-bottom:1px solid var(--ln)'>
+          <th style='padding:8px;text-align:left;position:sticky;left:0;background:var(--bg);z-index:2;border-right:1px solid var(--ln)'>Nama Guru</th>
+          ${days.map(d => `<th style='padding:6px 4px;min-width:44px;text-align:center;border-right:1px solid var(--ln)'>${d}</th>`).join('')}
           <th style='padding:6px;text-align:center'>H</th>
           <th style='padding:6px;text-align:center'>T</th>
           <th style='padding:6px;text-align:center'>I</th>
           <th style='padding:6px;text-align:center'>S</th>
           <th style='padding:6px;text-align:center'>A</th>
-          <th style='padding:6px;text-align:center'>Total</th>
         </tr>
       </thead>
       <tbody>
-        ${listG.map(m => `<tr style='border-bottom:1px solid var(--ln)'>
-          <td style='padding:6px'>${esc(m.nama)}<br><small style='opacity:.7'>${esc(m.id)}</small></td>
-          <td style='padding:6px;text-align:center'>${m.H}</td>
-          <td style='padding:6px;text-align:center'>${m.T}</td>
-          <td style='padding:6px;text-align:center'>${m.I}</td>
-          <td style='padding:6px;text-align:center'>${m.S}</td>
-          <td style='padding:6px;text-align:center'>${m.A}</td>
-          <td style='padding:6px;text-align:center'><b>${m.total}</b></td>
-        </tr>`).join('')}
+        ${gurus.map(g => {
+          const id = String(g.id_guru || '').replace(/^'/, '').trim();
+          const o = rec[id] || {};
+          const c = { H: 0, T: 0, I: 0, S: 0, A: 0 };
+          const cells = days.map(d => {
+            const listD = o[d] || [];
+            if (!listD.length) return `<td style='padding:4px;text-align:center;border-right:1px solid var(--ln);opacity:.3'>-</td>`;
+            const html = listD.map(it => {
+              if (c[it.st] !== undefined) c[it.st]++;
+              return `<div title='${esc(it.keg)}' style='line-height:1.2;margin-bottom:2px'><b style='color:${stClr[it.st] || 'inherit'}'>${esc(it.st)}</b>${it.jam ? `<br><span style='font-size:9.5px;color:var(--mu)'>${esc(it.jam)}</span>` : ''}</div>`;
+            }).join('');
+            return `<td style='padding:4px;text-align:center;vertical-align:top;border-right:1px solid var(--ln)'>${html}</td>`;
+          }).join('');
+          return `<tr style='border-bottom:1px solid var(--ln)'>
+            <td style='padding:6px 8px;position:sticky;left:0;background:var(--cd);z-index:1;border-right:1px solid var(--ln);white-space:nowrap'><b>${esc(g.nama)}</b><br><small style='color:var(--mu)'>${esc(id)}</small></td>
+            ${cells}
+            <td style='padding:6px;text-align:center;color:#16a34a;font-weight:700'>${c.H}</td>
+            <td style='padding:6px;text-align:center;color:#d97706;font-weight:700'>${c.T}</td>
+            <td style='padding:6px;text-align:center;color:#2563eb;font-weight:700'>${c.I}</td>
+            <td style='padding:6px;text-align:center;color:#7c3aed;font-weight:700'>${c.S}</td>
+            <td style='padding:6px;text-align:center;color:#dc2626;font-weight:700'>${c.A}</td>
+          </tr>`;
+        }).join('')}
       </tbody>
     </table>
-  </div>`;
+  </div>
+  <small style='display:block;color:var(--mu);margin-top:6px'>Geser tabel ke kanan untuk melihat tanggal 1–${nd}. Warna: <b>H</b>=Hadir, <b>T</b>=Telat, <b>I</b>=Izin, <b>S</b>=Sakit, <b>A</b>=Alpa.</small>`;
+}
+
+async function pdfGuru() {
+  const J = pdfOk();
+  if (!J) return;
+  const b = $('#grBln')?.value || nowB();
+  const [y, m] = b.split('-').map(Number);
+  const nd = new Date(y, m, 0).getDate();
+
+  const [rg, rd] = await Promise.all([api('guru_list'), api('abs_guru_bulan', { bln: b })]);
+  if (!rd.ok) { toast(rd.msg || 'Gagal memuat data.'); return; }
+
+  const gurus = (rg.data || []).slice().sort((a, c) => String(a.nama).localeCompare(String(c.nama)));
+  const rows = rd.data || [];
+
+  const rec = {};
+  rows.forEach(x => {
+    const id = String(x.id_guru || '').replace(/^'/, '').trim();
+    const d = +normTgl(x.tgl).slice(8, 10);
+    if (!rec[id]) rec[id] = {};
+    if (!rec[id][d]) rec[id][d] = [];
+    const st = String(x.status || '').toUpperCase().slice(0, 1);
+    const jam = x.jam ? String(x.jam).slice(0, 5) : '';
+    rec[id][d].push({ st, jam, keg: x.kegiatan || '' });
+  });
+
+  if (!gurus.length && !rows.length) { toast('Belum ada data guru.'); return; }
+
+  const days = [...Array(nd)].map((_, i) => i + 1);
+  const head = [['No', 'Nama Guru', 'ID', ...days, 'H', 'T', 'I', 'S', 'A']];
+
+  const body = gurus.map((g, i) => {
+    const id = String(g.id_guru || '').replace(/^'/, '').trim();
+    const o = rec[id] || {};
+    const c = { H: 0, T: 0, I: 0, S: 0, A: 0 };
+    const cols = days.map(d => {
+      const listD = o[d] || [];
+      if (!listD.length) return '';
+      listD.forEach(it => { if (c[it.st] !== undefined) c[it.st]++; });
+      return listD.map(it => it.st + (it.jam ? '\n' + it.jam : '')).join('\n');
+    });
+    return [i + 1, g.nama, id, ...cols, c.H, c.T, c.I, c.S, c.A];
+  });
+
+  const cs = { 0: { cellWidth: 7 }, 1: { halign: 'left', cellWidth: 34 }, 2: { cellWidth: 12 } };
+  days.forEach(d => cs[d + 2] = { cellWidth: 6.2 });
+  [0, 1, 2, 3, 4].forEach(i => cs[nd + 3 + i] = { cellWidth: 6.2 });
+
+  const doc = new J({ orientation: 'landscape', unit: 'mm', format: 'a4' }), W = 297;
+  kop(doc, 'REKAP ABSENSI GURU', `Bulan ${BLN[m - 1]} ${y} · TA ${TARIF.ta} (Status & Jam Hadir)`, W);
+  doc.autoTable({
+    head,
+    body,
+    startY: 36,
+    theme: 'grid',
+    styles: { fontSize: 5.5, cellPadding: 0.7, halign: 'center', valign: 'middle', lineWidth: 0.1 },
+    headStyles: { fillColor: [22, 163, 74], fontSize: 6.5 },
+    columnStyles: cs,
+    margin: { left: 8, right: 8 }
+  });
+
+  let yy = doc.lastAutoTable.finalY + 6;
+  if (yy > 175) { doc.addPage(); yy = 20; }
+  doc.setFontSize(8);
+  doc.text('Keterangan: H = Hadir, T = Terlambat, I = Izin, S = Sakit, A = Alpa. Angka di bawah huruf = jam absen.', 8, yy);
+  doc.text('Mengetahui,', 40, yy + 8);
+  doc.text('Admin / Pengurus,', W - 70, yy + 8);
+  doc.text('(................................)', 32, yy + 26);
+  doc.text('(................................)', W - 76, yy + 26);
+
+  doc.save(`Absensi-Guru-${b}.pdf`);
+  toast('PDF rekap guru diunduh.');
 }
 
 /* ===== Syahriyyah + Tunggakan ===== */
@@ -716,7 +755,7 @@ async function pgGuru(){
    <div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px'>
     <input type='month' id='grBln' value='${nowB()}' onchange='muatRekapGuru()' style='flex:1;min-width:140px'>
     <button type='button' class='btn s o' onclick='muatRekapGuru()'>Tampilkan</button>
-    <button type='button' class='btn s' onclick='dlGuruCsv()'>Download CSV</button>
+    <button type='button' class='btn s' onclick='pdfGuru()'>PDF A4</button>
    </div>
    <div id='grRekapBox'><small>Pilih bulan lalu klik <b>Tampilkan</b>.</small></div>
   </div>`:''}
