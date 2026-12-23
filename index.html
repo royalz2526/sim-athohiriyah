@@ -463,8 +463,8 @@ function pgPel(){
  <div class='card' style='margin-top:12px'>${a.map(s=>{const p=poin(s.nis),c=p>=200?'#dc2626':p>=100?'#d97706':'#16a34a',th=tahap(p);return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)}${th?' · '+th:''}</small></div><span class='tg' style='color:${c}'>${p} poin</span>${ce?`<button class='btn s o' data-t='pel' data-n='${esc(s.nis)}'>Catat</button>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div>
  <h2>Riwayat terbaru</h2><div class='card'>${PEL.filter(x=>nisSet.has(normNis(x.nis))).slice(-10).reverse().map(x=>{const s=list.find(y=>normNis(y.nis)===normNis(x.nis))||{nama:x.nis};return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.jenis)}${x.sanksi?' · '+esc(x.sanksi):''}${x.oleh?' · oleh '+esc(x.oleh):''}</small></div><b>+${esc(x.poin)}</b>${adm&&x.id?`<button class='btn s o' data-pdel='${esc(x.id)}'>Hapus</button>`:''}</div>`}).join('')||'<div class="em">Belum ada catatan pelanggaran.</div>'}</div></div>`);
 }
-async function pelDel(id,b){if(b.dataset.k!=='1'){b.dataset.k='1';b.textContent='Yakin?';return}const r=await api('pel_del',{id});toast(r.ok?'Catatan dihapus.':r.msg);load()}
-function pelForm(n){
+async function pelDel(id,b){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Yakin?';return}b.disabled=true;b.textContent='Menghapus…';const r=await api('pel_del',{id:String(id||'').trim()});toast(r.ok?'Catatan dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)load();else{b.disabled=false;b.dataset.ok='';b.textContent='Hapus'}}
+ function pelForm(n){
  const s=list.find(x=>normNis(x.nis)===normNis(n));if(!s)return;const JP=jpList();
  modal(`<h2 style='margin:0'>Catat pelanggaran</h2><small>${esc(s.nama)} · ${esc(s.kelas)} · poin ${poin(n)}</small>
  <label>Jenis<select name='jenis'>${JP.map(j=>`<option>${esc(j[0])}</option>`).join('')}</select></label>
