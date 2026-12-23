@@ -239,17 +239,17 @@ const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||P.boo
 
 /* ===== Absensi ===== */
 const KG=[
-  {n:'Diniyah jam 1',m:'18:45',e:'20:00',off:4,ket:'Malam Jumat libur diniyah.'},
-  {n:'Diniyah jam 2',m:'20:00',e:'21:00',off:4,ket:'Malam Jumat libur diniyah.'},
+  {n:'Diniyah Awal',m:'18:45',e:'20:00',off:4,ket:'Malam Jumat libur diniyah.'},
+  {n:'Diniyah Tsani',m:'20:00',e:'21:00',off:4,ket:'Malam Jumat libur diniyah.'},
   {n:'Ngaji TSN 1',m:'13:00',e:'14:00',off:5,ket:'Hari Jumat libur ngaji.',p:'Pak Amin Widodo',k:['TSN 1']},
   {n:'Ngaji TSN 2-3',m:'14:00',e:'15:00',off:5,ket:'Hari Jumat libur ngaji.',p:'Pak Amin Widodo',k:['TSN 2','TSN 3']},
   {n:'Ngaji Aliyah 1-3',m:'15:00',e:'16:00',off:5,ket:'Hari Jumat libur ngaji.',p:'Pak Amin Widodo',k:['Aliyah 1','Aliyah 2','Aliyah 3']}
-],KEG=KG.map(x=>x.n),TOL=10,ST={H:'Hadir',T:'Terlambat',I:'Izin',S:'Sakit',A:'Alpa'};
+],KEG=KG.map(x=>x.n),KEG_GURU=['Diniyah Awal','Diniyah Tsani'],TOL=10,ST={H:'Hadir',T:'Terlambat',I:'Izin',S:'Sakit',A:'Alpa'};
 const kg=()=>KG.find(x=>x.n===keg)||KG[0];
 const plus=(t,n)=>{const d=+t.slice(0,2)*60+ +t.slice(3)+n;return String(Math.floor(d/60)).padStart(2,'0')+':'+String(d%60).padStart(2,'0')};
 const libur=d=>new Date(d+'T12:00:00').getDay()===kg().off;
 const elig=s=>!kg().k||kg().k.includes(baseKls(s.kelas));
-let ABS={},keg='Diniyah jam 1',tgl='',ab={},abDirty=new Set(),sc=null,lastQ='',lastT=0;
+let ABS={},keg='Diniyah Awal',tgl='',ab={},abDirty=new Set(),sc=null,lastQ='',lastT=0;
 let tOff=0;
 const nowJ=()=>new Date(Date.now()+tOff);
 const today=()=>nowJ().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}),hm=()=>nowJ().toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'});
@@ -773,9 +773,10 @@ async function delSilabus(id){await api('silabus_del',{id});toast('Silabus dihap
 
 const guruRecap=abG=>`<b>Rekap Hari Ini (${esc(keg)})</b>${abG.map(x=>`<div class='row'><div class='i'><b>${esc(x.nama_guru)}</b><small>ID: ${esc(String(x.id_guru).replace(/^'/,''))} · Masuk: ${esc(x.jam)}</small></div><span class='tg' style='color:${x.status==='H'?'#16a34a':'#d97706'}'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada guru absen di jadwal ini.</div>'}`;
 async function pgGuru(){
+ if(!KEG_GURU.includes(keg))keg=KEG_GURU[0];
  const t=today(),gr=(await api('guru_list')).data||[],abG=(await api('abs_guru_get',{tgl:t,keg})).data||[];
  shell('Absensi Guru',`<div class='sec'>
-  <label class='lb'>Jadwal Kegiatan<select onchange='keg=this.value;pgGuru()'>${kopt()}</select></label>
+  <label class='lb'>Jadwal Kegiatan<select onchange='keg=this.value;pgGuru()'>${KEG_GURU.map(k=>`<option${k===keg?' selected':''}>${k}</option>`).join('')}</select></label>
   <p style='font-size:12px;color:var(--mu);margin:6px 0'>Jam masuk: <b>${kg().m}–${kg().e}</b>. Scan 2x pada jadwal yang sama otomatis ditolak.</p>
   <div id='rd' style='margin-top:10px;border-radius:18px;overflow:hidden;background:#0d1f15;min-height:80px'></div>
   <div class='sr'>
