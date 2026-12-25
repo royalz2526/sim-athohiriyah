@@ -198,6 +198,12 @@ async function api(a,p={}){
 }
 function toast(m){const t=document.createElement('div');t.className='ts';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),Math.max(2600,String(m).length*60))}
 
+async function keepPos(fn){
+ const sy = window.scrollY;
+ await fn();
+ requestAnimationFrame(()=>window.scrollTo(0, sy));
+}
+
 /* ===== Login ===== */
 function login(){
  document.body.classList.remove('in');
@@ -227,8 +233,9 @@ function login(){
   me=r.user;tok=r.token;view='home';load();
  };
 }
-async function load(){
- $('#app').innerHTML='<div class="sec em">Memuat data…</div>';
+async function load(keepScroll=false){
+ const sy = keepScroll ? window.scrollY : 0;
+ if(!keepScroll) $('#app').innerHTML='<div class="sec em">Memuat data…</div>';
  const [a,b,c,e,f,g,w]=await Promise.all([api('santri'),api('stats'),api('syh'),api('cfg'),api('pel'),api('mapel'),api('waktu')]);
  if(!me)return;
  if(!a.ok)toast(a.msg||'Gagal memuat data.');
@@ -237,7 +244,9 @@ async function load(){
  stats=b.data||{};PAY=c.data||[];PEL=f.data||[];Object.assign(TARIF,e.data||{});MPL=g.data||[];
  if(isAdm()){const u=await api('users');USERS=u.data||[];}
  if(!me)return;
- render();flushQ();
+ render();
+ if(keepScroll) requestAnimationFrame(()=>window.scrollTo(0, sy));
+ flushQ();
 }
 
 /* ===== Icons ===== */
@@ -300,7 +309,7 @@ async function saveAb(){
  const r=await api('abs_save',{tgl,keg,items});
  if(!r.ok){toast(r.msg||'Gagal menyimpan absensi.');return}
  const st=await api('stats');if(st.ok&&st.data)stats=st.data;
- toast('Absensi berhasil disimpan.');await pgAbsen();
+ toast('Absensi berhasil disimpan.');await keepPos(pgAbsen);
 }
 
 /* ===== Absen QR (Depan/Belakang) ===== */
@@ -589,10 +598,10 @@ function pgBayar(){
   const nungTxt=sm.nung.length?` · Nunggak: ${sm.nung.map(bLblS).join(', ')} (${rp(tg)})`:'';
   return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)} · Lunas ${sm.lunas}/${sm.tot} bln${nungTxt}</small></div><span class='tg' style='color:${stTxt[1]}'>${stTxt[0]}</span>${adm?`<button class='btn s o' data-t='syh' data-n='${esc(s.nis)}'>Bayar</button>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
 }
-async function setTarif(v){const k='syh_'+normBln(bln),n=Number(String(v).replace(/\D/g,''))||0;TARIF[k]=n;const r=await api('cfg_save',{k,v:n});toast(r.ok?'Tarif berlaku mulai bulan '+bln+'.':r.msg);render()}
+async function setTarif(v){const k='syh_'+normBln(bln),n=Number(String(v).replace(/\D/g,''))||0;TARIF[k]=n;const r=await api('cfg_save',{k,v:n});toast(r.ok?'Tarif berlaku mulai bulan '+bln+'.':r.msg);await keepPos(render)}
 function modal(html,onsub){const m=document.createElement('div');m.className='mo';m.innerHTML=`<form>${html}<div class='er' id='fe'></div><button class='btn'>Simpan</button><button type='button' class='btn o' id='cx'>Batal</button></form>`;
  document.body.append(m);const cl=()=>m.remove();$('#cx').onclick=cl;m.onclick=e=>{if(e.target===m)cl()};
- m.querySelector('form').onsubmit=async e=>{e.preventDefault();const bt=e.target.querySelector('button.btn:not([type=button])'),ot=bt?bt.textContent:'Simpan';if(bt){if(bt.disabled)return;bt.disabled=true;bt.textContent='Menyimpan…'}try{const r=await onsub(Object.fromEntries(new FormData(e.target)),e.target);if(r&&!r.ok){$('#fe').textContent=r.msg;if(bt){bt.disabled=false;bt.textContent=ot}return}cl();toast('Tersimpan.');load()}catch(err){$('#fe').textContent='Terjadi kesalahan.';if(bt){bt.disabled=false;bt.textContent=ot}}}}
+ m.querySelector('form').onsubmit=async e=>{e.preventDefault();const bt=e.target.querySelector('button.btn:not([type=button])'),ot=bt?bt.textContent:'Simpan';if(bt){if(bt.disabled)return;bt.disabled=true;bt.textContent='Menyimpan…'}try{const r=await onsub(Object.fromEntries(new FormData(e.target)),e.target);if(r&&!r.ok){$('#fe').textContent=r.msg;if(bt){bt.disabled=false;bt.textContent=ot}return}cl();toast('Tersimpan.');load(true)}catch(err){$('#fe').textContent='Terjadi kesalahan.';if(bt){bt.disabled=false;bt.textContent=ot}}}}
 function trx(k,n){
  if(k==='pel')return pelForm(n);
  if(k==='mdel')return mDel(n);
@@ -639,7 +648,7 @@ function trx(k,n){
  document.querySelectorAll('.mo [data-void]').forEach(b=>b.onclick=async()=>{
   if(b.dataset.k!=='1'){b.dataset.k='1';b.textContent='Yakin batalkan?';return}
   b.disabled=true;
-  const r=await api('syh_del',{id:b.dataset.void});toast(r.ok?'Pembayaran dibatalkan.':r.msg);document.querySelector('.mo').remove();load()});
+  const r=await api('syh_del',{id:b.dataset.void});toast(r.ok?'Pembayaran dibatalkan.':r.msg);document.querySelector('.mo').remove();load(true)});
 }
 function urst(u){modal(`<h2 style='margin:0'>Reset password</h2><small>Akun: ${esc(u)}</small><label>Password baru (min. 6 karakter)<input name='pw' required minlength='6'></label>`,d=>api('pwd_reset',{username:u,newPwd:d.pw}))}
 
@@ -654,7 +663,7 @@ function pgPel(){
  <div class='card' style='margin-top:12px'>${a.map(s=>{const p=poin(s.nis),c=p>=200?'#dc2626':p>=100?'#d97706':'#16a34a',th=tahap(p);return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)}${th?' · '+th:''}</small></div><span class='tg' style='color:${c}'>${p} poin</span>${ce?`<button class='btn s o' data-t='pel' data-n='${esc(s.nis)}'>Catat</button>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div>
  <h2>Riwayat terbaru</h2><div class='card'>${PEL.filter(x=>nisSet.has(normNis(x.nis))).slice(-10).reverse().map(x=>{const s=list.find(y=>normNis(y.nis)===normNis(x.nis))||{nama:x.nis};return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(normTgl(x.tgl))} · ${esc(x.jenis)}${x.sanksi?' · '+esc(x.sanksi):''}${x.oleh?' · oleh '+esc(x.oleh):''}</small></div><b>+${esc(x.poin)}</b>${adm&&x.id?`<button class='btn s o' data-pdel='${esc(x.id)}'>Hapus</button>`:''}</div>`}).join('')||'<div class="em">Belum ada catatan pelanggaran.</div>'}</div></div>`);
 }
-async function pelDel(id,b){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Yakin?';return}b.disabled=true;b.textContent='Menghapus…';const r=await api('pel_del',{id:String(id||'').trim()});toast(r.ok?'Catatan dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)load();else{b.disabled=false;b.dataset.ok='';b.textContent='Hapus'}}
+async function pelDel(id,b){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Yakin?';return}b.disabled=true;b.textContent='Menghapus…';const r=await api('pel_del',{id:String(id||'').trim()});toast(r.ok?'Catatan dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)load(true);else{b.disabled=false;b.dataset.ok='';b.textContent='Hapus'}}
 function pelForm(n){
  const s=list.find(x=>normNis(x.nis)===normNis(n));if(!s)return;const JP=jpList();
  modal(`<h2 style='margin:0'>Catat pelanggaran</h2><small>${esc(s.nama)} · ${esc(s.kelas)} · poin ${poin(n)}</small>
@@ -767,16 +776,16 @@ async function pgBerita(){
  const r=await api('berita'),items=(r.data||[]).slice().reverse();
  shell('Berita Utama',`<div class='sec'>${isAdm()?`<div class='card' style='margin-bottom:14px'><b>Tambah Berita</b><label class='lb' style='margin-top:8px'>Judul<input id='brJ'></label><label class='lb' style='margin-top:8px'>Isi Berita<textarea id='brI' rows='3'></textarea></label><button class='btn s' style='margin-top:10px' onclick='addBerita()'>Publikasikan</button></div>`:''}${items.map(b=>`<div class='card' style='margin-bottom:10px'><b>${esc(b.judul)}</b><br><small style='color:var(--mu)'>${esc(normTgl(b.tgl))}</small><p style='margin-top:8px;font-size:13.5px;line-height:1.5;white-space:pre-wrap'>${esc(b.isi)}</p>${isAdm()?`<button class='btn s o' style='margin-top:8px' onclick="delBerita('${esc(b.id)}')">Hapus</button>`:''}</div>`).join('')||'<div class="em">Belum ada berita.</div>'}</div>`);
 }
-async function addBerita(){const j=$('#brJ').value.trim(),i=$('#brI').value.trim();if(!j||!i){toast('Isi judul dan isi berita.');return}const r=await api('berita_add',{d:{tgl:today(),judul:j,isi:i}});toast(r.ok?'Berita dipublikasikan.':r.msg);pgBerita();}
-async function delBerita(id){const r=await api('berita_del',{id});toast(r.ok?'Berita dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgBerita();}
+async function addBerita(){const j=$('#brJ').value.trim(),i=$('#brI').value.trim();if(!j||!i){toast('Isi judul dan isi berita.');return}const r=await api('berita_add',{d:{tgl:today(),judul:j,isi:i}});toast(r.ok?'Berita dipublikasikan.':r.msg);await keepPos(pgBerita);}
+async function delBerita(id){const r=await api('berita_del',{id});toast(r.ok?'Berita dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)await keepPos(pgBerita);}
 
 async function pgSilabus(){
  const r=await api('silabus'),items=r.data||[];
  shell('Silabus Pelajaran',`<div class='sec'>${isAdm()?`<div class='card' style='margin-bottom:14px'><b>Tambah Silabus</b><div class='two' style='margin-top:8px'><label class='lb'>Kelas<select id='slK'>${KLS.map(k=>`<option>${k}</option>`).join('')}</select></label><label class='lb'>Mapel<input id='slM'></label></div><label class='lb' style='margin-top:8px'>Link File (Google Drive / PDF)<input id='slU' placeholder='https://...'></label><button class='btn s' style='margin-top:10px' onclick='addSilabus()'>Simpan Silabus</button></div>`:''}<div class='card'>${items.map(s=>`<div class='row'><div class='i'><b>${esc(s.mapel)}</b><small>${esc(s.kelas)}</small></div><a class='btn s' href='${/^https?:\/\//i.test(s.url)?esc(s.url):'#'}' target='_blank' rel='noopener'>Unduh</a>${isAdm()?`<button class='btn s o' onclick="delSilabus('${esc(s.id)}')">Hapus</button>`:''}</div>`).join('')||'<div class="em">Belum ada file silabus.</div>'}</div></div>`);
 }
 async function addSilabus(){const k=$('#slK').value,m=$('#slM').value.trim(),u=$('#slU').value.trim();if(!m||!u){toast('Isi mapel dan link file.');return}
- if(!/^https?:\/\//i.test(u)){toast('Link harus diawali http:// atau https://');return}const r=await api('silabus_add',{d:{kelas:k,mapel:m,url:u}});toast(r.ok?'Silabus ditambahkan.':r.msg);pgSilabus();}
-async function delSilabus(id){const r=await api('silabus_del',{id});toast(r.ok?'Silabus dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgSilabus();}
+ if(!/^https?:\/\//i.test(u)){toast('Link harus diawali http:// atau https://');return}const r=await api('silabus_add',{d:{kelas:k,mapel:m,url:u}});toast(r.ok?'Silabus ditambahkan.':r.msg);await keepPos(pgSilabus);}
+async function delSilabus(id){const r=await api('silabus_del',{id});toast(r.ok?'Silabus dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)await keepPos(pgSilabus);}
 
 const guruRecap=abG=>`<b>Rekap Hari Ini (${esc(keg)})</b>${abG.map(x=>`<div class='row'><div class='i'><b>${esc(x.nama_guru)}</b><small>ID: ${esc(String(x.id_guru).replace(/^'/,''))} · Masuk: ${esc(normJam(x.jam))}</small></div><span class='tg' style='color:${x.status==='H'?'#16a34a':'#d97706'}'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada guru absen di jadwal ini.</div>'}`;
 async function pgGuru(){
@@ -818,20 +827,20 @@ async function scanGuru(id){
  toast(r.ok?`${g.nama} tercatat ${ST[st]} (${hm()})`:r.msg);
  const rk=$('#gRekap');if(rk){const ab2=(await api('abs_guru_get',{tgl:today(),keg})).data||[];rk.innerHTML=guruRecap(ab2)}
 }
-async function addGuru(){const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-]/g,''),n=$('#ngNm').value.trim();if(!i||!n){toast('Isi ID dan Nama Guru.');return}const r=await api('guru_add',{d:{id_guru:i,nama:n}});toast(r.ok?'Guru ditambahkan.':r.msg);pgGuru();}
-async function delGuru(id){const r=await api('guru_del',{id_guru:id});toast(r.ok?'Guru dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgGuru();}
+async function addGuru(){const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-]/g,''),n=$('#ngNm').value.trim();if(!i||!n){toast('Isi ID dan Nama Guru.');return}const r=await api('guru_add',{d:{id_guru:i,nama:n}});toast(r.ok?'Guru ditambahkan.':r.msg);await keepPos(pgGuru);}
+async function delGuru(id){const r=await api('guru_del',{id_guru:id});toast(r.ok?'Guru dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)await keepPos(pgGuru);}
 
 /* ===== Pengaturan (Admin) ===== */
-async function saveLiburBln(){const v=[...document.querySelectorAll('.lbcb:checked')].map(x=>x.value).join(',');TARIF.bln_libur=v;const r=await api('cfg_save',{k:'bln_libur',v});toast(r.ok?'Bulan libur disimpan.':r.msg);pgSet()}
+async function saveLiburBln(){const v=[...document.querySelectorAll('.lbcb:checked')].map(x=>x.value).join(',');TARIF.bln_libur=v;const r=await api('cfg_save',{k:'bln_libur',v});toast(r.ok?'Bulan libur disimpan.':r.msg);await keepPos(pgSet)}
 async function saveJP(){const v=$('#jpTxt').value.trim();const r=await api('cfg_save',{k:'jp',v});if(r.ok){TARIF.jp=v;toast('Jenis pelanggaran disimpan.')}else toast(r.msg)}
 function pgAkun(){shell('Akun Saya',`<div class='sec'><div class='card'><b>${esc(me.nama)}</b><br><small style='color:var(--mu)'>Peran: ${esc(me.role)}</small></div><h2>Ganti Password</h2><div class='card'><label class='lb'>Password lama<input id='pwOld' type='password'></label><div class='two' style='margin-top:8px'><label class='lb'>Baru (min. 6)<input id='pwNew' type='password'></label><label class='lb'>Ulangi<input id='pwConf' type='password'></label></div><button class='btn s' style='margin-top:10px' onclick='gantiPwd()'>Simpan</button></div></div>`)}
 async function cfgS(k,v){TARIF[k]=k==='ta'?String(v).trim():Number(v)||0;await api('cfg_save',{k,v:TARIF[k]});toast('Pengaturan disimpan.')}
 function mAll(){const c=document.querySelectorAll('.mk'),all=[...c].every(x=>x.checked);c.forEach(x=>x.checked=!all)}
-async function mAdd(){const n=$('#mn2').value.trim(),ks=[...document.querySelectorAll('.mk:checked')].map(x=>x.value);if(!n||!ks.length){toast('Isi nama mapel dan pilih kelas.');return}const r=await api('mapel_add',{d:{nama:n,kelas:ks.join(',')}});if(!r.ok){toast(r.msg);return}MPL=(await api('mapel')).data||[];pgSet()}
-async function mDel(id){if(dk!==id){dk=id;toast('Tekan Hapus sekali lagi.');return}dk='';await api('mapel_del',{id});MPL=(await api('mapel')).data||[];pgSet()}
+async function mAdd(){const n=$('#mn2').value.trim(),ks=[...document.querySelectorAll('.mk:checked')].map(x=>x.value);if(!n||!ks.length){toast('Isi nama mapel dan pilih kelas.');return}const r=await api('mapel_add',{d:{nama:n,kelas:ks.join(',')}});if(!r.ok){toast(r.msg);return}MPL=(await api('mapel')).data||[];await keepPos(pgSet)}
+async function mDel(id){if(dk!==id){dk=id;toast('Tekan Hapus sekali lagi.');return}dk='';await api('mapel_del',{id});MPL=(await api('mapel')).data||[];await keepPos(pgSet)}
 async function gantiPwd(){const o=$('#pwOld').value,n=$('#pwNew').value,c=$('#pwConf').value;if(!o||!n||n!==c){toast('Cek kembali kolom password.');return}const r=await api('pwd_change',{oldPwd:o,newPwd:n});toast(r.msg);if(r.ok){$('#pwOld').value='';$('#pwNew').value='';$('#pwConf').value=''}}
-async function addPengurus(){const n=$('#pgNama').value.trim(),u=$('#pgUser').value.trim(),p=$('#pgPass').value;if(!n||!u||p.length<6){toast('Isi nama, username, dan password (min. 6).');return}const r=await api('user_add',{nama:n,username:u,password:p,role:'pengurus'});toast(r.ok?'Akun pengurus dibuat.':r.msg);USERS=(await api('users')).data||[];pgSet()}
-async function uDel(u){if(udk!==u){udk=u;toast('Tekan Hapus sekali lagi.');return}udk='';const r=await api('user_del',{username:u});toast(r.ok?'Akun dihapus.':r.msg);USERS=(await api('users')).data||[];pgSet()}
+async function addPengurus(){const n=$('#pgNama').value.trim(),u=$('#pgUser').value.trim(),p=$('#pgPass').value;if(!n||!u||p.length<6){toast('Isi nama, username, dan password (min. 6).');return}const r=await api('user_add',{nama:n,username:u,password:p,role:'pengurus'});toast(r.ok?'Akun pengurus dibuat.':r.msg);USERS=(await api('users')).data||[];await keepPos(pgSet)}
+async function uDel(u){if(udk!==u){udk=u;toast('Tekan Hapus sekali lagi.');return}udk='';const r=await api('user_del',{username:u});toast(r.ok?'Akun dihapus.':r.msg);USERS=(await api('users')).data||[];await keepPos(pgSet)}
 function pgSet(){
  const pgList=(USERS||[]).filter(u=>u.role==='pengurus');
  shell('Pengaturan',`<div class='sec'><div class='card'><b>Tahun ajaran & penilaian</b><div class='two' style='margin-top:10px'><label class='lb'>Tahun ajaran<input value='${esc(TARIF.ta)}' onchange="cfgS('ta',this.value)"></label><label class='lb'>KKM<input type='number' value='${TARIF.kkm}' onchange="cfgS('kkm',this.value)"></label><label class='lb'>Bulan mulai tahun ajaran (1-12)<input type='number' min='1' max='12' value='${TARIF.bln_mulai||7}' onchange="cfgS('bln_mulai',this.value)"></label></div>
@@ -851,11 +860,11 @@ async function pgDU(){
  const sudah=a.filter(s=>by[normNis(s.nis)]).length,pend=DU.filter(x=>x.proses!=='1'&&nisSet.has(normNis(x.nis))).length,pendAll=DU.filter(x=>x.proses!=='1').length;
  shell('Daftar Ulang',`<div class='sec'>${jkBar()+klsBar()}<div class='card'><b>Tahun ajaran ${ta}</b></div><div class='st' style='margin-top:12px'><div class='card k'><small>Sudah</small><b>${sudah}/${a.length}</b></div><div class='card'><small>Menunggu</small><b style='display:block;font-size:22px'>${pend}</b></div></div><button class='btn' style='margin-top:12px' onclick='duProses()' ${pendAll?'':'disabled'}>Proses kenaikan kelas (${pendAll})</button>${DU.length&&!pendAll?`<button class='btn o' style='margin-top:8px' onclick='mulaiTA()'>Mulai tahun ajaran ${ta}</button>`:''}<div class='card' style='margin-top:12px'>${a.map(s=>{const n=normNis(s.nis),r=by[n],done=r&&r.proses==='1',tj=r?r.ke:(NEXT[s.kelas]||s.kelas),nqv=nq[n]||0;return `<div class='row' style='flex-wrap:wrap'><div class='i' style='flex-basis:100%'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(done?r.dari:s.kelas)}${nqv?` · <span style='color:#dc2626'>${nqv} NAQISH</span>`:''}</small></div>${done?`<span class='tg' style='color:#16a34a'>Naik ke ${esc(r.ke)}</span>`:`<select class='ni' id='du${esc(n)}'>${so([...KLS,'Lulus'],tj)}</select><button class='btn s o' data-t='du' data-n='${esc(n)}'>${r?'Simpan':'Daftar'}</button>`}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
 }
-async function duSave(n){n=normNis(n);const s=list.find(x=>normNis(x.nis)===n),r=await api('du_save',{d:{ta:nextTA(TARIF.ta),nis:n,dari:s.kelas,ke:$('#du'+n).value}});toast(r.ok?'Tersimpan.':r.msg);pgDU()}
-async function duProses(){if(!duK){duK=true;toast('Tekan sekali lagi untuk memproses.');setTimeout(()=>duK=false,4000);return}duK=false;const r=await api('du_proses',{ta:nextTA(TARIF.ta)});toast(r.ok?'Diproses.':r.msg);await load()}
+async function duSave(n){n=normNis(n);const s=list.find(x=>normNis(x.nis)===n),r=await api('du_save',{d:{ta:nextTA(TARIF.ta),nis:n,dari:s.kelas,ke:$('#du'+n).value}});toast(r.ok?'Tersimpan.':r.msg);await keepPos(pgDU)}
+async function duProses(){if(!duK){duK=true;toast('Tekan sekali lagi untuk memproses.');setTimeout(()=>duK=false,4000);return}duK=false;const r=await api('du_proses',{ta:nextTA(TARIF.ta)});toast(r.ok?'Diproses.':r.msg);await load(true)}
 
 let taK=false;
-async function mulaiTA(){const ta=nextTA(TARIF.ta);if(!taK){taK=true;toast('Tekan sekali lagi untuk mengganti tahun ajaran aktif ke '+ta+'.');setTimeout(()=>taK=false,4000);return}taK=false;const r=await api('cfg_save',{k:'ta',v:ta});if(r.ok){TARIF.ta=ta;toast('Tahun ajaran aktif: '+ta)}else toast(r.msg);pgDU()}
+async function mulaiTA(){const ta=nextTA(TARIF.ta);if(!taK){taK=true;toast('Tekan sekali lagi untuk mengganti tahun ajaran aktif ke '+ta+'.');setTimeout(()=>taK=false,4000);return}taK=false;const r=await api('cfg_save',{k:'ta',v:ta});if(r.ok){TARIF.ta=ta;toast('Tahun ajaran aktif: '+ta)}else toast(r.msg);await keepPos(pgDU)}
 
 /* ===== Navigasi & Shell ===== */
 const MENU_ALL=[
@@ -891,7 +900,7 @@ function shell(title,body){
  <button class="mid" onclick="openMenu()" aria-label="Semua menu">${ic('grid')}</button>
  <button class="${view==='absen'?'on':''}" onclick="go('${ce?'absen':'nil'}')">${ic(ce?'cal':'book')}${ce?'Absen':'Nilai'}</button><button onclick="out()">${ic('out')}Keluar</button></nav>`;tick();
 }
-function go(v){if(sc){sc.stop().catch(()=>{});sc=null}view=v;q='';fltJK='';fltKls='';const sec=document.querySelector('#app .sec');if(sec&&me&&v!=='home'&&v!=='santri')sec.innerHTML='<div class="em">Memuat…</div>';render()}
+function go(v){if(sc){sc.stop().catch(()=>{});sc=null}view=v;q='';fltJK='';fltKls='';const sec=document.querySelector('#app .sec');if(sec&&me&&v!=='home'&&v!=='santri')sec.innerHTML='<div class="em">Memuat…</div>';window.scrollTo(0,0);render()}
 function theme(){const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){}}
 async function out(){api('logout').catch(()=>{});me=null;tok='';login()}
 function render(){if(!me)return;({santri:pgSantri,absen:pgAbsen,qr:pgQr,syh:pgBayar,pel:pgPel,nil:pgNil,set:pgSet,du:pgDU,profil:pgProfil,tatib:pgTatib,berita:pgBerita,silabus:pgSilabus,guru:pgGuru,akun:pgAkun}[view]||pgHome)()}
@@ -969,7 +978,7 @@ function formSantri(nis){
   dl.disabled=true;dl.textContent='Menghapus…';
   const r=await api('del',{nis:normNis(nis)});
   if(!r.ok){toast(r.msg||'Gagal menghapus santri.');dl.disabled=false;dl.dataset.k='';dl.textContent='Hapus santri';return}
-  document.querySelector('.mo').remove();toast('Santri dihapus.');load();
+  document.querySelector('.mo').remove();toast('Santri dihapus.');load(true);
  };
 }
 function savexls(name,aoa,sheet,wch){if(!window.XLSX){toast('Library Excel gagal dimuat.');return}const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=wch.map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,name);toast('File Excel diunduh.')}
@@ -982,7 +991,7 @@ async function impSantri(inp){
  const okR=all.filter(o=>KLS.includes(o.kelas)),bad=all.filter(o=>!KLS.includes(o.kelas));
  if(!okR.length){toast('Tidak ada baris valid. Kolom Kelas harus seperti: '+KLS.slice(0,3).join(', ')+', dst.');return}
  const r=await api('santri_import',{rows:okR});
- toast(r.ok?okR.length+' santri diimpor'+(bad.length?`, ${bad.length} dilewati (kelas tidak dikenal: ${[...new Set(bad.map(o=>o.kelas||'kosong'))].slice(0,3).join(', ')})`:''):r.msg);load();
+ toast(r.ok?okR.length+' santri diimpor'+(bad.length?`, ${bad.length} dilewati (kelas tidak dikenal: ${[...new Set(bad.map(o=>o.kelas||'kosong'))].slice(0,3).join(', ')})`:''):r.msg);load(true);
 }
 function pdfOk(){if(!window.jspdf){toast('Library PDF gagal dimuat.');return null}return window.jspdf.jsPDF}
 function kop(doc,judul,sub,w){
