@@ -136,14 +136,14 @@ const normBln=b=>{
   const s=String(b).trim().replace(/^'/,'');
   if(/^\d{4}-\d{2}/.test(s)&&!s.includes('T'))return s.slice(0,7);
   const d=new Date(s);
-  return isNaN(d)?s.slice(0,7):d.toLocaleDateString('sv-SE').slice(0,7);
+  return isNaN(d)?s.slice(0,7):d.toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'}).slice(0,7);
 };
 const normTgl=t=>{
   if(!t)return '';
   const s=String(t).trim().replace(/^'/,'');
   if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
   const d=new Date(s);
-  return isNaN(d)?s.slice(0,10):d.toLocaleDateString('sv-SE');
+  return isNaN(d)?s.slice(0,10):d.toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'});
 };
 const normJam=j=>{
   if(!j)return '-';
@@ -768,7 +768,7 @@ async function pgBerita(){
  shell('Berita Utama',`<div class='sec'>${isAdm()?`<div class='card' style='margin-bottom:14px'><b>Tambah Berita</b><label class='lb' style='margin-top:8px'>Judul<input id='brJ'></label><label class='lb' style='margin-top:8px'>Isi Berita<textarea id='brI' rows='3'></textarea></label><button class='btn s' style='margin-top:10px' onclick='addBerita()'>Publikasikan</button></div>`:''}${items.map(b=>`<div class='card' style='margin-bottom:10px'><b>${esc(b.judul)}</b><br><small style='color:var(--mu)'>${esc(normTgl(b.tgl))}</small><p style='margin-top:8px;font-size:13.5px;line-height:1.5;white-space:pre-wrap'>${esc(b.isi)}</p>${isAdm()?`<button class='btn s o' style='margin-top:8px' onclick="delBerita('${esc(b.id)}')">Hapus</button>`:''}</div>`).join('')||'<div class="em">Belum ada berita.</div>'}</div>`);
 }
 async function addBerita(){const j=$('#brJ').value.trim(),i=$('#brI').value.trim();if(!j||!i){toast('Isi judul dan isi berita.');return}const r=await api('berita_add',{d:{tgl:today(),judul:j,isi:i}});toast(r.ok?'Berita dipublikasikan.':r.msg);pgBerita();}
-async function delBerita(id){await api('berita_del',{id});toast('Berita dihapus.');pgBerita();}
+async function delBerita(id){const r=await api('berita_del',{id});toast(r.ok?'Berita dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgBerita();}
 
 async function pgSilabus(){
  const r=await api('silabus'),items=r.data||[];
@@ -776,7 +776,7 @@ async function pgSilabus(){
 }
 async function addSilabus(){const k=$('#slK').value,m=$('#slM').value.trim(),u=$('#slU').value.trim();if(!m||!u){toast('Isi mapel dan link file.');return}
  if(!/^https?:\/\//i.test(u)){toast('Link harus diawali http:// atau https://');return}const r=await api('silabus_add',{d:{kelas:k,mapel:m,url:u}});toast(r.ok?'Silabus ditambahkan.':r.msg);pgSilabus();}
-async function delSilabus(id){await api('silabus_del',{id});toast('Silabus dihapus.');pgSilabus();}
+async function delSilabus(id){const r=await api('silabus_del',{id});toast(r.ok?'Silabus dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgSilabus();}
 
 const guruRecap=abG=>`<b>Rekap Hari Ini (${esc(keg)})</b>${abG.map(x=>`<div class='row'><div class='i'><b>${esc(x.nama_guru)}</b><small>ID: ${esc(String(x.id_guru).replace(/^'/,''))} · Masuk: ${esc(normJam(x.jam))}</small></div><span class='tg' style='color:${x.status==='H'?'#16a34a':'#d97706'}'>${ST[x.status]||x.status}</span></div>`).join('')||'<div class="em">Belum ada guru absen di jadwal ini.</div>'}`;
 async function pgGuru(){
@@ -819,7 +819,7 @@ async function scanGuru(id){
  const rk=$('#gRekap');if(rk){const ab2=(await api('abs_guru_get',{tgl:today(),keg})).data||[];rk.innerHTML=guruRecap(ab2)}
 }
 async function addGuru(){const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-]/g,''),n=$('#ngNm').value.trim();if(!i||!n){toast('Isi ID dan Nama Guru.');return}const r=await api('guru_add',{d:{id_guru:i,nama:n}});toast(r.ok?'Guru ditambahkan.':r.msg);pgGuru();}
-async function delGuru(id){await api('guru_del',{id_guru:id});toast('Guru dihapus.');pgGuru();}
+async function delGuru(id){const r=await api('guru_del',{id_guru:id});toast(r.ok?'Guru dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)pgGuru();}
 
 /* ===== Pengaturan (Admin) ===== */
 async function saveLiburBln(){const v=[...document.querySelectorAll('.lbcb:checked')].map(x=>x.value).join(',');TARIF.bln_libur=v;const r=await api('cfg_save',{k:'bln_libur',v});toast(r.ok?'Bulan libur disimpan.':r.msg);pgSet()}
