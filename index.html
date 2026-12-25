@@ -896,17 +896,57 @@ function theme(){const r=document.documentElement,d=r.dataset.theme==='dark'||(!
 async function out(){api('logout').catch(()=>{});me=null;tok='';login()}
 function render(){if(!me)return;({santri:pgSantri,absen:pgAbsen,qr:pgQr,syh:pgBayar,pel:pgPel,nil:pgNil,set:pgSet,du:pgDU,profil:pgProfil,tatib:pgTatib,berita:pgBerita,silabus:pgSilabus,guru:pgGuru,akun:pgAkun}[view]||pgHome)()}
 
-function pgHome(){
+async function pgHome(){
  const adm=isAdm(),peng=isPeng();
  const visM=menuRole();
- const menu=`<div class="menu">${visM.map(m=>`<button onclick="go('${m[2]}')"><i style="--c:${m[3]}">${ic(m[0])}</i>${m[1]}</button>`).join('')}</div>`;
+ const menu=`<div class="menu"${!adm&&!peng?' style="display:grid;grid-template-columns:repeat(4,1fr)"':''}>${visM.map(m=>`<button onclick="go('${m[2]}')"><i style="--c:${m[3]}">${ic(m[0])}</i>${m[1]}</button>`).join('')}</div>`;
  const instCard=isApp()?'':`<div class="card" style="margin-top:14px;display:flex;align-items:center;gap:12px;border-color:var(--g)"><i style="width:42px;height:42px;border-radius:12px;background:color-mix(in srgb,var(--g) 15%,var(--cd));color:var(--g);display:grid;place-items:center;flex-shrink:0">${ic('dl')}</i><div style="flex:1;min-width:0"><b>Pasang di Layar HP</b><br><small style="color:var(--mu)">Buka lebih cepat seperti aplikasi asli.</small></div><button class="btn s" onclick="installApp()">Instal</button></div>`;
+
+ let wExtra='';
+ if(!adm&&!peng&&list[0]){
+  const n=normNis(list[0].nis),now=nowB();
+  const gridBln=taAll12().map(b=>{
+   const lib=isLiburBln(b),T=tarifOf(b),p=paid(n,b);
+   const cls=lib?'libur':p>=T?'lunas':p>0?'cicil':b<=now?'nunggak':'belum';
+   const lbl=lib?'Libur':p>=T?'Lunas':p>0?'Cicil':'-';
+   return `<div class='mcell ${cls}' style='cursor:default'><span>${bLblS(b)}</span><small>${lbl}</small></div>`;
+  }).join('');
+  wExtra=`<div class='card' style='margin-top:12px'>
+   <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px'>
+    <b style='font-size:13.5px'>Rekap Syahriyyah ${esc(TARIF.ta)}</b>
+    <button class='btn s o' style='padding:4px 10px;font-size:11px' onclick="go('syh')">Detail</button>
+   </div>
+   <div class='mgrid'>${gridBln}</div>
+  </div>
+  <div id='wNews'></div>
+  <div class='card' style='margin-top:12px'>
+   <b style='font-size:13.5px;display:block;margin-bottom:6px'>Jadwal Kegiatan Harian</b>
+   <div class='row' style='padding:6px 0'><div class='i'><b>Diniyah Awal</b><small>Malam Jumat libur</small></div><span class='tg'>18:45–20:00</span></div>
+   <div class='row' style='padding:6px 0'><div class='i'><b>Diniyah Tsani</b><small>Malam Jumat libur</small></div><span class='tg'>20:00–21:00</span></div>
+   <div class='row' style='padding:6px 0'><div class='i'><b>Ngaji Kitab</b><small>Hari Jumat libur</small></div><span class='tg'>13:00–16:00</span></div>
+  </div>`;
+ }
+
  const body=(adm||peng)?`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>
  ${menu}${instCard}
  <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div><div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>
  <div class="card"><small>Putra</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='L').length}</b></div><div class="card"><small>Putri</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='P').length}</b></div>${adm?`<div class="card"><small>Syahriyyah lunas</small><b style="display:block;font-size:22px">${sLunas()}</b></div><div class="card"><small>Terkumpul bulan ini</small><b style="display:block;font-size:16px;margin-top:6px">${rp(sTot())}</b></div>`:''}</div></div>`
- :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2 class='mu-only'>Menu Utama</h2>${menu}${instCard}</div>`;
+ :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2 style="margin:16px 0 8px">Menu Cepat</h2>${menu}${wExtra}${instCard}</div>`;
  shell('Dashboard Pondok',body);
+
+ if(!adm&&!peng){
+  const r=await api('berita'),items=(r.data||[]).slice(-2).reverse();
+  const box=$('#wNews');
+  if(box&&items.length){
+   box.innerHTML=`<div class='card' style='margin-top:12px'>
+    <div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px'>
+     <b style='font-size:13.5px'>Pengumuman Terbaru</b>
+     <button class='btn s o' style='padding:4px 10px;font-size:11px' onclick="go('berita')">Semua</button>
+    </div>
+    ${items.map(b=>`<div class='row' style='padding:8px 0'><div class='i'><b>${esc(b.judul)}</b><small>${esc(normTgl(b.tgl))}</small></div></div>`).join('')}
+   </div>`;
+  }
+ }
 }
 const rowS=s=>`<div class="row"><div class="av">${esc(s.nama[0])}</div><div class="i"><b>${esc(s.nama)}</b><small>NIS ${esc(s.nis)} · ${esc(s.jk)} · ${esc(s.kelas)}</small></div><span class="tg">${esc(s.status)}</span></div>`;
 
@@ -921,10 +961,16 @@ const COL=[['nis','NIS'],['nama','Nama'],['jk','JK'],['kelas','Kelas'],['alamat'
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 function formSantri(nis){
  const s=list.find(x=>normNis(x.nis)===normNis(nis))||{nis:'',nama:'',jk:'L',kelas:'TSN 1 A',kamar:'',alamat:'',wali:'',hp:'',status:'Aktif',nisn:'',nik:'',tmp_lahir:'',tgl_lahir:'',thn_masuk:''};
- const f=(k,l,o={})=>`<label>${l}<input name='${k}' value='${esc(s[k])}' ${o.r?'required':''} ${o.t?`type='${o.t}'`:''} ${o.m?`inputmode='${o.m}'`:''}></label>`;
+ const f=(k,l,o={})=>{const v=k==='tgl_lahir'?normTgl(s[k]):s[k];return `<label>${l}<input name='${k}' value='${esc(v)}' ${o.r?'required':''} ${o.t?`type='${o.t}'`:''} ${o.m?`inputmode='${o.m}'`:''}></label>`};
  modal(`<h2 style='margin:0'>${nis?'Ubah data santri':'Tambah santri'}</h2><div class='two'>${f('nis','NIS',{r:1,m:'numeric'})}<label>Jenis kelamin<select name='jk'>${so(['L','P'],s.jk)}</select></label></div>${f('nama','Nama lengkap',{r:1})}<label>Kelas<select name='kelas'>${so(KLS.includes(s.kelas)||!s.kelas?KLS:[s.kelas,...KLS],s.kelas)}</select></label><input type='hidden' name='kamar' value='${esc(s.kamar)}'>${f('alamat','Alamat lengkap',{r:1})}<div class='two'>${f('wali','Nama wali',{r:1})}${f('hp','No. HP wali',{r:1,m:'tel'})}</div><details><summary style='font-weight:600;font-size:13px;cursor:pointer'>Data tambahan</summary><div style='display:grid;gap:10px;margin-top:10px'><div class='two'>${f('nisn','NISN',{m:'numeric'})}${f('nik','NIK',{m:'numeric'})}</div><div class='two'>${f('tmp_lahir','Tempat lahir')}${f('tgl_lahir','Tanggal lahir',{t:'date'})}</div><div class='two'>${f('thn_masuk','Tahun masuk',{m:'numeric'})}<label>Status<select name='status'>${so(['Aktif','Lulus','Pindah','Keluar'],s.status||'Aktif')}</select></label></div></div></details>${nis?`<button type='button' class='btn o' id='dl'>Hapus santri</button>`:''}`,
  d=>{d.nis=normNis(d.nis).replace(/[^A-Za-z0-9._-]/g,'');d.status=String(d.status||'Aktif').trim()||'Aktif';return api('save',{old:normNis(nis),d})});
- const dl=$('#dl');if(dl)dl.onclick=async()=>{if(dl.dataset.k!=='1'){dl.dataset.k='1';dl.textContent='Tekan lagi untuk menghapus';return}await api('del',{nis:normNis(nis)});document.querySelector('.mo').remove();toast('Santri dihapus.');load()}
+ const dl=$('#dl');if(dl)dl.onclick=async()=>{
+  if(dl.dataset.k!=='1'){dl.dataset.k='1';dl.textContent='Tekan lagi untuk menghapus';return}
+  dl.disabled=true;dl.textContent='Menghapus…';
+  const r=await api('del',{nis:normNis(nis)});
+  if(!r.ok){toast(r.msg||'Gagal menghapus santri.');dl.disabled=false;dl.dataset.k='';dl.textContent='Hapus santri';return}
+  document.querySelector('.mo').remove();toast('Santri dihapus.');load();
+ };
 }
 function savexls(name,aoa,sheet,wch){if(!window.XLSX){toast('Library Excel gagal dimuat.');return}const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=wch.map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,name);toast('File Excel diunduh.')}
 function expSantri(){savexls('Data-Santri-'+today()+'.xlsx',[COL.map(c=>c[1]),...list.map(s=>COL.map(c=>s[c[0]]??''))],'Santri',[12,26,5,14,12,34,22,15,14,18,16,14,10,8])}
