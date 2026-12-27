@@ -112,6 +112,182 @@ h2{font-size:16px;font-weight:800;margin:18px 0 10px}
  body:not(.in) #app{min-height:auto;max-width:440px;background:var(--cd);border-radius:28px;padding:0;box-shadow:0 24px 70px rgba(0,0,0,.3)}
  body:not(.in) .lg{min-height:auto;padding:46px 38px}
 }
+
+/* ===== 1. Floating Blurred Blobs (Latar Login) ===== */
+body:not(.in){position:relative;overflow:hidden}
+body:not(.in)::before,
+body:not(.in)::after{
+  content:"";
+  position:fixed;
+  border-radius:50%;
+  filter:blur(70px);
+  opacity:.42;
+  pointer-events:none;
+  z-index:0;
+  will-change:transform;
+}
+body:not(.in)::before{
+  width:340px;height:340px;
+  background:var(--g);
+  top:-100px;left:-80px;
+  animation:blobFloatA 16s ease-in-out infinite alternate;
+}
+body:not(.in)::after{
+  width:300px;height:300px;
+  background:#86efac;
+  bottom:-90px;right:-70px;
+  animation:blobFloatB 19s ease-in-out infinite alternate;
+}
+body:not(.in) #app{position:relative;z-index:1}
+
+@keyframes blobFloatA{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  100%{transform:translate3d(42px,36px,0) scale(1.12)}
+}
+@keyframes blobFloatB{
+  0%{transform:translate3d(0,0,0) scale(1)}
+  100%{transform:translate3d(-38px,-30px,0) scale(1.1)}
+}
+
+/* ===== 2. Button Shimmer (Tombol Utama) ===== */
+.btn:not(.o){
+  position:relative;
+  overflow:hidden;
+}
+.btn:not(.o)::after{
+  content:"";
+  position:absolute;
+  top:-50%;left:-60%;
+  width:40%;height:200%;
+  background:linear-gradient(120deg,transparent,rgba(255,255,255,.32),transparent);
+  transform:rotate(20deg);
+  pointer-events:none;
+  animation:btnShimmer 4.5s ease-in-out infinite;
+}
+@keyframes btnShimmer{
+  0%,68%{transform:translateX(-120%) rotate(20deg);opacity:0}
+  75%{opacity:1}
+  100%{transform:translateX(420%) rotate(20deg);opacity:0}
+}
+
+/* ===== 3. Animated Gradient (Header & Sidebar) ===== */
+.hd{
+  background:linear-gradient(135deg,var(--gd),var(--g),#15803d,var(--gd));
+  background-size:260% 260%;
+  animation:gradShift 14s ease infinite;
+}
+@media(min-width:900px){
+  .sb{
+    background:linear-gradient(180deg,#14532d,#0d3a20,#166534,#14532d);
+    background-size:220% 220%;
+    animation:gradShift 16s ease infinite;
+  }
+}
+@keyframes gradShift{
+  0%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+  100%{background-position:0% 50%}
+}
+
+/* ===== 4. Staggered Fade-in Up ===== */
+.sec > *{
+  animation:fadeUp .42s cubic-bezier(.22,1,.36,1) both;
+}
+.sec > *:nth-child(1){animation-delay:.02s}
+.sec > *:nth-child(2){animation-delay:.06s}
+.sec > *:nth-child(3){animation-delay:.10s}
+.sec > *:nth-child(4){animation-delay:.14s}
+.sec > *:nth-child(5){animation-delay:.18s}
+.sec > *:nth-child(6){animation-delay:.22s}
+.sec > *:nth-child(n+7){animation-delay:.26s}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translate3d(0,14px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+
+/* ===== 5. Skeleton Loading Shimmer ===== */
+.sk{
+  position:relative;
+  overflow:hidden;
+  background:color-mix(in srgb,var(--ln) 65%,var(--cd));
+  border-radius:14px;
+  min-height:18px;
+}
+.sk::after{
+  content:"";
+  position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--cd) 65%,transparent),transparent);
+  transform:translateX(-100%);
+  animation:skShimmer 1.3s ease-in-out infinite;
+}
+@keyframes skShimmer{
+  to{transform:translateX(100%)}
+}
+
+/* ===== 6. Shine Sweep (Kartu Statistik & Banner) ===== */
+.card.k, #abBanner .card{
+  position:relative;
+  overflow:hidden;
+}
+.card.k::before, #abBanner .card::before{
+  content:"";
+  position:absolute;
+  top:0;left:-80%;
+  width:55%;height:100%;
+  background:linear-gradient(110deg,transparent,rgba(255,255,255,.22),transparent);
+  transform:skewX(-18deg);
+  pointer-events:none;
+  animation:shineSweep 6s ease-in-out infinite;
+}
+@keyframes shineSweep{
+  0%,72%{left:-80%}
+  100%{left:140%}
+}
+
+/* ===== 7. Hover Lift & 8. Hover Slide (Hanya Perangkat Berkursor) ===== */
+.card,.menu button,.menu i,.btn,.ib,.sb button{
+  transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease,background-color .18s ease,color .18s ease;
+}
+@media(hover:hover) and (pointer:fine){
+  .card:hover{
+    transform:translateY(-2px);
+    box-shadow:0 10px 24px rgba(0,0,0,.09);
+  }
+  .menu button:hover i,
+  .mpgrid button:hover i{
+    transform:translateY(-3px);
+    box-shadow:0 10px 20px color-mix(in srgb,var(--c) 28%,transparent);
+  }
+  .btn:hover:not(:disabled),
+  .ib:hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px 18px rgba(0,0,0,.14);
+  }
+  .sb button:hover{
+    transform:translateX(5px);
+  }
+}
+
+/* ===== 9. Press Scale (Saat Tombol Ditekan) ===== */
+.btn:active:not(:disabled),
+.ib:active,
+.menu button:active,
+.mpgrid button:active,
+.sb button:active,
+.ch button:active{
+  transform:scale(.96);
+}
+
+/* ===== Hormati prefers-reduced-motion ===== */
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.001ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.001ms!important;
+    scroll-behavior:auto!important;
+  }
+}
 </style>
 <script src='https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js'></script>
 <script src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'></script>
@@ -235,7 +411,7 @@ function login(){
 }
 async function load(keepScroll=false){
  const sy = keepScroll ? window.scrollY : 0;
- if(!keepScroll) $('#app').innerHTML='<div class="sec em">Memuat data…</div>';
+ if(!keepScroll) $('#app').innerHTML=`<div class="sec"><div class="sk" style="height:84px;margin-bottom:14px"></div><div class="st"><div class="sk" style="height:86px"></div><div class="sk" style="height:86px"></div></div><div class="sk" style="height:180px;margin-top:14px"></div></div>`;
  const [a,b,c,e,f,g,w]=await Promise.all([api('santri'),api('stats'),api('syh'),api('cfg'),api('pel'),api('mapel'),api('waktu')]);
  if(!me)return;
  if(!a.ok)toast(a.msg||'Gagal memuat data.');
@@ -683,8 +859,10 @@ function nIn(el){const n=normNis(el.dataset.n),f=el.dataset.f;
  if(f==='k')el.style.color=el.value==='NAQISH'?'#dc2626':'';
  const v=nbd[n]=Object.assign(nbd[n]||{},{[f]:el.value}),t=$('#ak'+n);if(t){t.textContent=tgU(v);t.style.color=bad(v)?'#dc2626':''}}
 async function saveNil(){
- const ids=new Set(act().filter(s=>s.kelas===nk).map(s=>normNis(s.nis))),items={};
+ document.querySelectorAll('[data-n][data-f]').forEach(el=>nIn(el));
+ const ids=new Set(act().filter(s=>String(s.kelas).trim()===String(nk).trim()).map(s=>normNis(s.nis))),items={};
  Object.entries(nbd).forEach(([k,v])=>{if(ids.has(k))items[k]=v});
+ if(!Object.keys(items).length){toast('Tidak ada nilai yang berubah untuk kelas ini.');return}
  const r=await api('nil_save',{sem:semK(),mapel:nm,items});toast(r.ok?'Nilai disimpan.':(r.msg||'Gagal menyimpan nilai.'))}
 async function pdfNilaiKelas(){
  const J=pdfOk();if(!J)return;const ml=mpK(nk),ss=actF().filter(s=>s.kelas===nk).sort((a,b)=>a.nama.localeCompare(b.nama));
@@ -707,7 +885,7 @@ async function pgNil(){
   const raw=nm?((await api('nil_get',{sem:semK(),mapel:nm})).data||{}):{};
   nbd={};Object.entries(raw).forEach(([k,v])=>nbd[normNis(k)]=v);
   body=`<div class='two'><label class='lb'>Kelas<select onchange="nk=this.value;pgNil()">${so(KLS,nk)}</select></label><label class='lb'>Mata pelajaran<select onchange="nm=this.value;pgNil()">${so(ml,nm)}</select></label></div><div style='margin-top:10px'>${smt}</div>
-  ${nm?`<div class='card' style='margin-top:10px'>${actF().filter(s=>s.kelas===nk).map(s=>{const n=normNis(s.nis),v=nbd[n]||{};return `<div class='row' style='flex-wrap:wrap'><div class='i' style='flex-basis:100%'><b>${esc(s.nama)}</b> <small>(${esc(s.jk)})</small></div><input class='ni' type='number' min='0' max='100' placeholder='Ujian' value='${v.u??''}' data-n='${esc(n)}' data-f='u' oninput='nIn(this)'><select class='ni' data-n='${esc(n)}' data-f='k' oninput='nIn(this)' style='color:${v.k==='NAQISH'?'#dc2626':''}'><option value=''>Kitab</option><option${v.k==='TAM'?' selected':''}>TAM</option><option${v.k==='NAQISH'?' selected':''}>NAQISH</option></select><span class='tg' id='ak${esc(n)}' style='color:${bad(v)?'#dc2626':''}'>${tgU(v)}</span></div>`}).join('')||'<div class="em">Tidak ada santri aktif di kelas ini.</div>'}</div><button class='btn' style='margin-top:12px' onclick='saveNil()'>Simpan nilai</button>`:'<div class="card em" style="margin-top:10px">Belum ada mata pelajaran untuk kelas ini.</div>'}`;
+  ${nm?`<div class='card' style='margin-top:10px'>${actF().filter(s=>s.kelas===nk).map(s=>{const n=normNis(s.nis),v=nbd[n]||{};return `<div class='row' style='flex-wrap:wrap'><div class='i' style='flex-basis:100%'><b>${esc(s.nama)}</b> <small>(${esc(s.jk)})</small></div><input class='ni' type='number' min='0' max='100' placeholder='Ujian' value='${v.u??''}' data-n='${esc(n)}' data-f='u' oninput='nIn(this)' onchange='nIn(this)'><select class='ni' data-n='${esc(n)}' data-f='k' onchange='nIn(this)' style='color:${v.k==='NAQISH'?'#dc2626':''}'><option value=''>Kitab</option><option${v.k==='TAM'?' selected':''}>TAM</option><option${v.k==='NAQISH'?' selected':''}>NAQISH</option></select><span class='tg' id='ak${esc(n)}' style='color:${bad(v)?'#dc2626':''}'>${tgU(v)}</span></div>`}).join('')||'<div class="em">Tidak ada santri aktif di kelas ini.</div>'}</div><button class='btn' style='margin-top:12px' onclick='saveNil()'>Simpan nilai</button>`:'<div class="card em" style="margin-top:10px">Belum ada mata pelajaran untuk kelas ini.</div>'}`;
  }else{
   const ss=ce?actF():list;rn=ss.some(s=>normNis(s.nis)===normNis(rn))?normNis(rn):normNis((ss[0]||{}).nis);
   const rows=(await api('rapor',{sem:semK(),nis:rn})).data||[],us=rows.filter(hasU),avg=us.length?Math.round(us.reduce((t,x)=>t+(+x.u),0)/us.length):0,ng=rows.filter(x=>x.k==='NAQISH').length,s=list.find(x=>normNis(x.nis)===rn)||{};
