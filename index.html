@@ -739,7 +739,7 @@ async function pdfGuru() {
   toast('PDF rekap guru diunduh.');
 }
 
-/* ===== Syahriyyah + Tunggakan ===== */
+/* ===== Syahriyyah + Tunggakan + WA ===== */
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const nowB=()=>today().slice(0,7);
 let TARIF={syh:800000,kkm:70,ta:'2026/2027'},bln='',PAY=[],PEL=[],MPL=[];
@@ -989,8 +989,9 @@ async function pgGuru(){
    <button class='btn s' style='margin-top:10px' onclick='addGuru()'>Simpan Guru</button>
    ${gr.length?`<div style='margin-top:10px'>${gr.map(g=>{
      const gid=String(g.id_guru).replace(/^'/,''), ghp=String(g.hp||'').replace(/^'/,'');
-     return `<div class='row'><div class='i'><b>${esc(g.nama)}</b><small>ID: ${esc(gid)}${ghp?' · WA: '+esc(ghp):''}</small></div><div style='display:flex;gap:6px'>
+     return `<div class='row'><div class='i'><b>${esc(g.nama)}</b><small>ID: ${esc(gid)}${ghp?' · WA: '+esc(ghp):''}</small></div><div style='display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end'>
       <button class='btn s o' style='color:#16a34a;border-color:#16a34a' onclick="kirimWAGuru('${esc(ghp)}','${esc(g.nama)}','${esc(gid)}')">WA</button>
+      <button class='btn s o' onclick="editGuru('${esc(gid)}','${esc(g.nama)}','${esc(ghp)}')">Edit</button>
       <button class='btn s o' onclick="kartuGuru('${esc(gid)}','${esc(g.nama)}')">QR</button>
       <button class='btn s o' onclick="delGuru('${esc(gid)}')">Hapus</button>
      </div></div>`;
@@ -1018,7 +1019,27 @@ async function scanGuru(id){
  toast(r.ok?`${g.nama} tercatat ${ST[st]} (${hm()})`:r.msg);
  const rk=$('#gRekap');if(rk){const ab2=(await api('abs_guru_get',{tgl:today(),keg})).data||[];rk.innerHTML=guruRecap(ab2)}
 }
-async function addGuru(){const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-]/g,''),n=$('#ngNm').value.trim();if(!i||!n){toast('Isi ID dan Nama Guru.');return}const r=await api('guru_add',{d:{id_guru:i,nama:n}});toast(r.ok?'Guru ditambahkan.':r.msg);await keepPos(pgGuru);}
+async function addGuru(){
+ const i=$('#ngId').value.trim().replace(/[^A-Za-z0-9._-]/g,''),
+       n=$('#ngNm').value.trim(),
+       hp=$('#ngHp').value.trim().replace(/\D/g,'');
+ if(!i||!n){toast('Isi ID dan Nama Guru.');return}
+ const r=await api('guru_add',{d:{id_guru:i,nama:n,hp:hp?"'"+hp:''}});
+ toast(r.ok?'Guru ditambahkan.':r.msg);
+ await keepPos(pgGuru);
+}
+function editGuru(id, nama, hp) {
+ modal(`<h2 style='margin:0'>Edit Data Guru</h2>
+  <small>ID Barcode: ${esc(id)}</small>
+  <label>Nama Guru<input name='nama' value='${esc(nama)}' required></label>
+  <label>No. HP / WA Guru<input name='hp' inputmode='tel' value='${esc(hp)}' placeholder='08xxxxxxxxxx'></label>`,
+ async d => {
+  const cleanHp = String(d.hp || '').trim().replace(/\D/g, '');
+  const r = await api('guru_add', { d: { id_guru: id, nama: d.nama.trim(), hp: cleanHp ? "'" + cleanHp : '' } });
+  if (r.ok) { await keepPos(pgGuru); }
+  return r;
+ });
+}
 async function delGuru(id){const r=await api('guru_del',{id_guru:id});toast(r.ok?'Guru dihapus.':(r.msg||'Gagal menghapus.'));if(r.ok)await keepPos(pgGuru);}
 
 /* ===== Pengaturan (Admin) ===== */
@@ -1216,49 +1237,40 @@ function syhRows(){
   return{no:i+1,nama:s.nama,kelas:s.kelas,tagihan:T,bayar:p,sisa:Math.max(T-p,0),st:p>=T?'Lunas':p>0?'Sebagian':'Belum',tgl:l?normTgl(l.tgl):'',metode:l?l.metode:'',tg:tunggak(s.nis)};
  });
 }
-
-function formatHP(raw) {
-  let hp = String(raw || '').replace(/\D/g, '');
-  if (!hp) return '';
-  if (hp.startsWith('0')) hp = '62' + hp.slice(1);
-  else if (!hp.startsWith('62')) hp = '62' + hp;
-  return hp;
+function formatHP(raw){
+ let hp=String(raw||'').replace(/\D/g,'');
+ if(!hp)return '';
+ if(hp.startsWith('0'))hp='62'+hp.slice(1);
+ else if(!hp.startsWith('62'))hp='62'+hp;
+ return hp;
 }
-
-function kirimWA(nis) {
-  const s = list.find(x => normNis(x.nis) === normNis(nis));
-  if (!s) return;
-  const hp = formatHP(s.hp);
-  if (!hp) { toast('No. HP wali santri belum diisi.'); return; }
-
-  const sm = syhSummary(s.nis);
-  const tg = tunggak(s.nis);
-  const blnNung = sm.nung.map(bLbl).join(', ');
-
-  const pesan =
-    `Assalamu'alaikum Wr. Wb.\n` +
-    `Yth. Wali Santri *${s.nama}* (${s.kelas}),\n\n` +
-    `Mohon izin menyampaikan informasi tagihan *Syahriyyah* Pondok Pesantren Moderat At Thohiriyah:\n` +
-    (sm.nung.length
-      ? `• Bulan belum lunas: ${blnNung}\n• Total tunggakan: *${rp(tg)}*\n\n` +
-        `Mohon berkenan untuk segera menyelesaikan administrasi tersebut.\n`
-      : `• Status: *Lunas* s.d. bulan ini.\n\n`) +
-    `Terima kasih atas perhatian dan kerja samanya.\n` +
-    `Wassalamu'alaikum Wr. Wb.`;
-
-  window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener');
+function kirimWA(nis){
+ const s=list.find(x=>normNis(x.nis)===normNis(nis));
+ if(!s)return;
+ const hp=formatHP(s.hp);
+ if(!hp){toast('No. HP wali santri belum diisi.');return}
+ const sm=syhSummary(s.nis),tg=tunggak(s.nis),blnNung=sm.nung.map(bLbl).join(', ');
+ const pesan=
+  `Assalamu'alaikum Wr. Wb.\n`+
+  `Yth. Wali Santri *${s.nama}* (${s.kelas}),\n\n`+
+  `Mohon izin menyampaikan informasi tagihan *Syahriyyah* Pondok Pesantren Moderat At Thohiriyah:\n`+
+  (sm.nung.length
+   ?`• Bulan belum lunas: ${blnNung}\n• Total tunggakan: *${rp(tg)}*\n\nMohon berkenan untuk segera menyelesaikan administrasi tersebut.\n`
+   :`• Status: *Lunas* s.d. bulan ini.\n\n`)+
+  `Terima kasih atas perhatian dan kerja samanya.\n`+
+  `Wassalamu'alaikum Wr. Wb.`;
+ window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`,'_blank','noopener');
 }
-
-function kirimWAGuru(hpRaw, nama, id) {
-  const hp = formatHP(hpRaw);
-  if (!hp) { toast('No. HP/WA guru belum diisi.'); return; }
-  const pesan =
-    `Assalamu'alaikum Wr. Wb.\n` +
-    `Yth. Ustadz/Ustadzah *${nama}* (ID: ${id}),\n\n` +
-    `Pengingat jadwal kegiatan *${keg}* (${kg().m}–${kg().e}) di Pondok Pesantren Moderat At Thohiriyah.\n` +
-    `Terima kasih.\n` +
-    `Wassalamu'alaikum Wr. Wb.`;
-  window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`, '_blank', 'noopener');
+function kirimWAGuru(hpRaw,nama,id){
+ const hp=formatHP(hpRaw);
+ if(!hp){toast('No. HP/WA guru belum diisi.');return}
+ const pesan=
+  `Assalamu'alaikum Wr. Wb.\n`+
+  `Yth. Ustadz/Ustadzah *${nama}* (ID: ${id}),\n\n`+
+  `Pengingat jadwal kegiatan *${keg}* (${kg().m}–${kg().e}) di Pondok Pesantren Moderat At Thohiriyah.\n`+
+  `Terima kasih.\n`+
+  `Wassalamu'alaikum Wr. Wb.`;
+ window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`,'_blank','noopener');
 }
 function pdfSyh(){
  const J=pdfOk();if(!J)return;const ym=bln.split('-').map(Number),R=syhRows(),tot=R.reduce((t,x)=>t+x.bayar,0),tg=R.reduce((t,x)=>t+x.sisa,0),ln=R.filter(x=>x.st==='Lunas').length;
