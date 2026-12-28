@@ -885,10 +885,21 @@ function nIn(el){const n=normNis(el.dataset.n),f=el.dataset.f;
  const v=nbd[n]=Object.assign(nbd[n]||{},{[f]:el.value}),t=$('#ak'+n);if(t){t.textContent=tgU(v);t.style.color=bad(v)?'#dc2626':''}}
 async function saveNil(){
  document.querySelectorAll('[data-n][data-f]').forEach(el=>nIn(el));
- const ids=new Set(act().filter(s=>String(s.kelas).trim()===String(nk).trim()).map(s=>normNis(s.nis))),items={};
- Object.entries(nbd).forEach(([k,v])=>{if(ids.has(k))items[k]=v});
- if(!Object.keys(items).length){toast('Tidak ada nilai yang berubah untuk kelas ini.');return}
- const r=await api('nil_save',{sem:semK(),mapel:nm,items});toast(r.ok?'Nilai disimpan.':(r.msg||'Gagal menyimpan nilai.'))}
+ const normK=s=>String(s||'').replace(/\s+/g,' ').trim();
+ const ids=new Set(act().filter(s=>normK(s.kelas)===normK(nk)).map(s=>normNis(s.nis)));
+ const items={};
+ Object.entries(nbd).forEach(([k,v])=>{
+  const ck=normNis(k);
+  if(ids.has(ck)) items[ck]={u:v.u??'',k:v.k||''};
+ });
+ if(!Object.keys(items).length){
+  toast('Tidak ada data santri yang cocok untuk kelas ini.');
+  return;
+ }
+ const r=await api('nil_save',{sem:semK(),mapel:nm,items});
+ if(!r.ok){toast(r.msg||'Gagal menyimpan nilai.');return}
+ toast('Nilai disimpan ('+Object.keys(items).length+' santri).');
+}
 async function pdfNilaiKelas(){
  const J=pdfOk();if(!J)return;const ml=mpK(nk),ss=actF().filter(s=>s.kelas===nk).sort((a,b)=>a.nama.localeCompare(b.nama));
  if(!ss.length||!ml.length){toast('Data santri atau mapel kelas ini kosong.');return}
