@@ -387,9 +387,9 @@ function login(){
   <img src="${LOGO}" alt="Logo At Thohiriyah">
   <h1>Pondok Pesantren Moderat At Thohiriyah</h1>
   <p>Pelamunan, Jl. Raya Cilegon, Kramatwatu, Kab. Serang, Banten</p>
-  <input id="u" placeholder="Username (wali: No. HP)" autocomplete="username" required>
+  <input id="u" placeholder="Username (No. HP)" autocomplete="username" required>
   <div style="position:relative;width:100%">
-   <input id="pw" type="password" placeholder="Password (wali: NIS)" autocomplete="current-password" required style="padding-right:46px">
+   <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required style="padding-right:46px">
    <button type="button" id="eyePw" aria-label="Lihat password" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;color:var(--mu);padding:6px;display:grid;place-items:center">
     <svg class="i" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
    </button>
@@ -763,7 +763,7 @@ async function pdfGuru() {
   toast('PDF rekap guru diunduh.');
 }
 
-/* ===== Syahriyyah + Tunggakan + WA ===== */
+/* ===== Syahriyyah + Tagihan + WA ===== */
 const rp=n=>'Rp '+Number(n||0).toLocaleString('id-ID');
 const nowB=()=>today().slice(0,7);
 let TARIF={syh:800000,kkm:70,ta:'2026/2027'},bln='',PAY=[],PEL=[],MPL=[];
@@ -784,7 +784,7 @@ const sTot=()=>PAY.filter(x=>normBln(x.bulan)===nowB()).reduce((a,x)=>a+Number(x
 function wStat(){
  const s=list[0];if(!s)return '';
  const p=paid(s.nis,nowB()),T=tarifOf(nowB()),sisa=Math.max(T-p,0),tg=tunggak(s.nis),pn=poin(s.nis);
- return `<div class='st' style='margin-top:12px'><div class='card'><small>Syahriyyah bulan ini</small><b style='display:block;color:${sisa===0?'#16a34a':'#dc2626'}'>${sisa===0?'Lunas':'Kurang '+rp(sisa)}</b><small>${rp(p)} dari ${rp(T)}</small>${tg>0?`<br><small style='color:#dc2626'>Total tunggakan: ${rp(tg)}</small>`:''}</div><div class='card'><small>Poin pelanggaran</small><b style='display:block;font-size:22px'>${pn}</b><small style='color:var(--mu)'>${esc(tahap(pn))}</small></div></div>`;
+ return `<div class='st' style='margin-top:12px'><div class='card'><small>Syahriyyah bulan ini</small><b style='display:block;color:${sisa===0?'#16a34a':'#dc2626'}'>${sisa===0?'Lunas':'Kurang '+rp(sisa)}</b><small>${rp(p)} dari ${rp(T)}</small>${tg>0?`<br><small style='color:#dc2626'>Total tagihan: ${rp(tg)}</small>`:''}</div><div class='card'><small>Poin pelanggaran</small><b style='display:block;font-size:22px'>${pn}</b><small style='color:var(--mu)'>${esc(tahap(pn))}</small></div></div>`;
 }
 function pgBayar(){
  bln=bln||nowB();const adm=isAdm(),a=actF(),nisSet=new Set(a.map(s=>normNis(s.nis))),T=tarifOf(bln);
@@ -793,10 +793,10 @@ function pgBayar(){
  const jmlNung=a.filter(s=>tunggak(s.nis)>0).length;
  shell('Syahriyyah',`<div class='sec'>${adm?jkBar()+klsBar():''}<div class='two'><label class='lb'>Bulan<input type='month' value='${bln}' onchange="bln=this.value;render()"></label><label class='lb'>Tarif/bulan (Rp)<input inputmode='numeric' value='${T}' ${adm?'':'disabled'} onchange="setTarif(this.value)"></label></div>
  ${adm?`<p style='color:var(--mu);font-size:12px;margin-top:6px'>Mengubah tarif berlaku mulai bulan ${esc(bln)} dan seterusnya. Bulan sebelumnya tidak ikut berubah.</p><div class='sr' style='margin-top:6px'><button class='btn s o' onclick='pdfSyh()'>PDF A4</button><button class='btn s o' onclick='xlsSyh()'>Excel</button><button class='btn s' style='background:#16a34a;margin-left:auto;display:flex;align-items:center;gap:6px' onclick='tagihWAMassal()'>${ic('wa')}Tagih WA (${jmlNung})</button></div>`:''}
- <div class='st' style='margin-top:12px'><div class='card k'><small>Terkumpul</small><b style='font-size:18px'>${rp(tot)}</b></div><div class='card'><small>${adm?'Lunas bulan ini':'Total tunggakan'}</small><b style='display:block;font-size:${adm?'22':'16'}px;color:${!adm&&tgAll?'#dc2626':'inherit'}'>${adm?ln+'/'+a.length:rp(tgAll)}</b></div>${adm?`<div class='card' style='grid-column:1/-1'><small>Total tunggakan tahun ajaran (s.d. bulan ini)</small><b style='display:block;font-size:18px;color:${tgAll?'#dc2626':'inherit'}'>${rp(tgAll)}</b></div>`:''}</div>
+ <div class='st' style='margin-top:12px'><div class='card k'><small>Terkumpul</small><b style='font-size:18px'>${rp(tot)}</b></div><div class='card'><small>${adm?'Lunas bulan ini':'Total tagihan'}</small><b style='display:block;font-size:${adm?'22':'16'}px;color:${!adm&&tgAll?'#dc2626':'inherit'}'>${adm?ln+'/'+a.length:rp(tgAll)}</b></div>${adm?`<div class='card' style='grid-column:1/-1'><small>Total tagihan tahun ajaran (s.d. bulan ini)</small><b style='display:block;font-size:18px;color:${tgAll?'#dc2626':'inherit'}'>${rp(tgAll)}</b></div>`:''}</div>
  <div class='card' style='margin-top:12px'>${a.map(s=>{const p=paid(s.nis,bln),sisa=Math.max(T-p,0),tg=tunggak(s.nis),t=sisa===0?['Lunas','#16a34a']:p>0?['Kurang '+rp(sisa),'#d97706']:['Belum','#dc2626'];
   const sm=syhSummary(s.nis),lib=isLiburBln(bln),stTxt=lib?['Libur','#0284c7']:t;
-  const nungTxt=sm.nung.length?` · Nunggak: ${sm.nung.map(bLblS).join(', ')} (${rp(tg)})`:'';
+  const nungTxt=sm.nung.length?` · Tagihan: ${sm.nung.map(bLblS).join(', ')} (${rp(tg)})`:'';
   return `<div class='row'><div class='i'><b>${esc(s.nama)}</b><small>${esc(s.jk)} · ${esc(s.kelas)} · Lunas ${sm.lunas}/${sm.tot} bln${nungTxt}</small></div><span class='tg' style='color:${stTxt[1]}'>${stTxt[0]}</span>${adm?`<div style='display:flex;gap:6px;align-items:center'><button class='btn s o' style='color:#16a34a;border-color:#16a34a;padding:7px 9px' title='Kirim WA' aria-label='Kirim WA' onclick="kirimWA('${esc(s.nis)}')">${ic('wa')}</button><button class='btn s o' data-t='syh' data-n='${esc(s.nis)}'>Bayar</button></div>`:''}</div>`}).join('')||'<div class="em">Belum ada santri aktif.</div>'}</div></div>`);
 }
 async function setTarif(v){const k='syh_'+normBln(bln),n=Number(String(v).replace(/\D/g,''))||0;TARIF[k]=n;const r=await api('cfg_save',{k,v:n});toast(r.ok?'Tarif berlaku mulai bulan '+bln+'.':r.msg);await keepPos(render)}
@@ -1122,11 +1122,16 @@ const MENU_ALL=[
  ['alert','Pelanggaran','pel','#e11d48','Kedisiplinan'],['list','Tata Tertib','tatib','#059669','Kedisiplinan'],
  ['card','Syahriyyah','syh','#0e9aa7','Keuangan'],
  ['news','Berita','berita','#ea580c','Informasi'],['info','Profil','profil','#0d9488','Informasi'],
- ['gear','Pengaturan','set','#475569','Sistem'],['user','Akun Saya','akun','#64748b','Sistem']
+ ['gear','Pengaturan','set','#475569','Sistem'],['user','Akun Saya','akun','#64748b','Sistem'],['wa','Chat Admin','chat','#16a34a','Sistem']
 ];
-const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus'];
+const ROLE_PENG=['absen','qr','pel','nil','berita','tatib','silabus','profil','akun','chat'],ROLE_WALI=['profil','tatib','berita','absen','nil','syh','pel','silabus','chat'];
 const menuRole=()=>isAdm()?MENU_ALL:isPeng()?MENU_ALL.filter(m=>ROLE_PENG.includes(m[2])):MENU_ALL.filter(m=>ROLE_WALI.includes(m[2]));
 const byGroup=it=>{const g=[];it.forEach(m=>{let x=g.find(y=>y[0]===m[4]);if(!x){x=[m[4],[]];g.push(x)}x[1].push(m)});return g};
+function chatAdmin(){
+ const hp=formatHP(TARIF.wa_admin||'081234567890');
+ const pesan=`Assalamu'alaikum Wr. Wb. Admin Pondok Pesantren Moderat At Thohiriyah,\nSaya *${me.nama}* (${me.role}) ingin bertanya...`;
+ window.open(`https://wa.me/${hp}?text=${encodeURIComponent(pesan)}`,'_blank','noopener');
+}
 function openMenu(){
  const m=document.createElement('div');m.className='mo mpop';
  m.innerHTML=`<div class="mpcard" role="dialog" aria-label="Menu cepat"><div class="mphead"><b>Semua menu</b><button type="button" class="mpclose" id="mx" aria-label="Tutup">&times;</button></div><div class="mpgrid">${menuRole().map(x=>`<button type="button" data-go="${x[2]}"><i style="--c:${x[3]}">${ic(x[0])}</i>${x[1]}</button>`).join('')}</div></div>`;
@@ -1148,7 +1153,7 @@ function shell(title,body){
  <button class="mid" onclick="openMenu()" aria-label="Semua menu">${ic('grid')}</button>
  <button class="${view==='absen'?'on':''}" onclick="go('${ce?'absen':'nil'}')">${ic(ce?'cal':'book')}${ce?'Absen':'Nilai'}</button><button onclick="out()">${ic('out')}Keluar</button></nav>`;tick();
 }
-function go(v){if(sc){sc.stop().catch(()=>{});sc=null}view=v;q='';fltJK='';fltKls='';const sec=document.querySelector('#app .sec');if(sec&&me&&v!=='home'&&v!=='santri')sec.innerHTML='<div class="em">Memuat…</div>';window.scrollTo(0,0);render()}
+function go(v){if(v==='chat'){chatAdmin();return}if(sc){sc.stop().catch(()=>{});sc=null}view=v;q='';fltJK='';fltKls='';const sec=document.querySelector('#app .sec');if(sec&&me&&v!=='home'&&v!=='santri')sec.innerHTML='<div class="em">Memuat…</div>';window.scrollTo(0,0);render()}
 function theme(){const r=document.documentElement,d=r.dataset.theme==='dark'||(!r.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches);r.dataset.theme=d?'light':'dark';try{localStorage.setItem('theme',r.dataset.theme)}catch(e){}}
 async function out(){api('logout').catch(()=>{});me=null;tok='';login()}
 function render(){if(!me)return;({santri:pgSantri,absen:pgAbsen,qr:pgQr,syh:pgBayar,pel:pgPel,nil:pgNil,set:pgSet,du:pgDU,profil:pgProfil,tatib:pgTatib,berita:pgBerita,silabus:pgSilabus,guru:pgGuru,akun:pgAkun}[view]||pgHome)()}
@@ -1186,7 +1191,7 @@ async function pgHome(){
 
  const body=(adm||peng)?`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>
  ${menu}${instCard}
- <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div><div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>
+ <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div>${adm?`<div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>`:''}
  <div class="card"><small>Putra</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='L').length}</b></div><div class="card"><small>Putri</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='P').length}</b></div>${adm?`<div class="card"><small>Syahriyyah lunas</small><b style="display:block;font-size:22px">${sLunas()}</b></div><div class="card"><small>Terkumpul bulan ini</small><b style="display:block;font-size:16px;margin-top:6px">${rp(sTot())}</b></div>`:''}</div></div>`
  :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2 style="margin:16px 0 8px">Menu Cepat</h2>${menu}${wExtra}${instCard}</div>`;
  shell('Dashboard Pondok',body);
@@ -1291,7 +1296,7 @@ function kirimWA(nis){
   `Yth. Wali Santri *${s.nama}* (${s.kelas}),\n\n`+
   `Mohon izin menyampaikan informasi tagihan *Syahriyyah* Pondok Pesantren Moderat At Thohiriyah:\n`+
   (sm.nung.length
-   ?`• Bulan belum lunas: ${blnNung}\n• Total tunggakan: *${rp(tg)}*\n\nMohon berkenan untuk segera menyelesaikan administrasi tersebut.\n`
+   ?`• Bulan belum lunas: ${blnNung}\n• Total tagihan: *${rp(tg)}*\n\nMohon berkenan untuk segera menyelesaikan administrasi tersebut.\n`
    :`• Status: *Lunas* s.d. bulan ini.\n\n`)+
   `Terima kasih atas perhatian dan kerja samanya.\n`+
   `Wassalamu'alaikum Wr. Wb.`;
@@ -1333,7 +1338,7 @@ function kirimWAGuru(hpRaw,nama,id){
         return `<div class="row" style="padding:8px 0">
           <div class="i">
             <b>${esc(s.nama)}</b>
-            <small>${esc(s.kelas)} · Nunggak ${sm.nung.length} bln · <b style="color:#dc2626">${rp(tg)}</b></small>
+            <small>${esc(s.kelas)} · Tagihan ${sm.nung.length} bln · <b style="color:#dc2626">${rp(tg)}</b></small>
           </div>
           <button type="button" class="btn s" style="background:${hpOk ? '#16a34a' : '#94a3b8'};padding:7px 10px;display:flex;align-items:center;gap:5px" ${hpOk ? '' : 'disabled'} onclick="this.style.opacity='.5';this.querySelector('span').textContent='✓';kirimWA('${esc(s.nis)}')">
             ${ic('wa')}<span>${hpOk ? 'Kirim' : 'No HP?'}</span>
@@ -1349,7 +1354,7 @@ function pdfSyh(){
  const J=pdfOk();if(!J)return;const ym=bln.split('-').map(Number),R=syhRows(),tot=R.reduce((t,x)=>t+x.bayar,0),tg=R.reduce((t,x)=>t+x.sisa,0),ln=R.filter(x=>x.st==='Lunas').length;
  const doc=new J({unit:'mm',format:'a4'}),W=210;
  kop(doc,'REKAP SYAHRIYYAH',`Bulan ${BLN[ym[1]-1]} ${ym[0]} · TA ${TARIF.ta} · Tagihan ${rp(tarifOf(bln))} per santri`,W);
- doc.autoTable({startY:36,theme:'grid',head:[['No','Nama','Kelas','Dibayar','Sisa','Status','Tgl bayar','Metode','Tunggakan total']],body:R.map(x=>[x.no,x.nama,x.kelas,rp(x.bayar),rp(x.sisa),x.st,x.tgl,x.metode,rp(x.tg)]),foot:[['','Total','',rp(tot),rp(tg),'','','','']],
+ doc.autoTable({startY:36,theme:'grid',head:[['No','Nama','Kelas','Dibayar','Sisa','Status','Tgl bayar','Metode','Total tagihan']],body:R.map(x=>[x.no,x.nama,x.kelas,rp(x.bayar),rp(x.sisa),x.st,x.tgl,x.metode,rp(x.tg)]),foot:[['','Total','',rp(tot),rp(tg),'','','','']],
   styles:{fontSize:7.5,cellPadding:1.1},headStyles:{fillColor:[22,163,74]},footStyles:{fillColor:[230,245,235],textColor:20},columnStyles:{0:{cellWidth:8},3:{halign:'right'},4:{halign:'right'},8:{halign:'right'}},margin:{left:10,right:10}});
  let yy=doc.lastAutoTable.finalY+6;if(yy>245){doc.addPage();yy=20}
  doc.setFontSize(8.5);doc.text(`Lunas ${ln} dari ${R.length} santri. Tagihan sudah termasuk uang makan, laundry, dan lainnya.`,10,yy);
