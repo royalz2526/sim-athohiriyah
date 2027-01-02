@@ -486,7 +486,7 @@ async function pgAbsen(){
  <p style='margin-top:10px;color:var(--mu);font-size:13px'>${kg().m}–${kg().e}${kg().p?' · '+kg().p:''}${kg().k?' · '+kg().k.join(', '):' · Semua santri'}</p>
  ${libur(tgl)?`<div class='card' style='margin-top:10px;border-color:#d97706'>${kg().ket}</div>`:''}
  <div id='abBanner'></div>
- <div class='sr'><button class='btn s o' onclick='allH()'>Hadir semua</button><button class='btn s' style='margin-left:auto' onclick='saveAb()'>Simpan absensi</button></div>
+ <div class='sr'>${isAdm()?`<button class='btn s o' onclick='allH()'>Hadir semua</button>`:''}<button class='btn s' style='margin-left:auto' onclick='saveAb()'>Simpan absensi</button></div>
  <div class='sr'><button class='btn s o' onclick='pdfAbsen()'>Unduh arsip bulan ini (PDF A4)</button></div>
  <p class='em' id='sm' style='padding:12px 0 0'></p><div class='card' id='al' style='margin-top:8px'></div></div>`);alist();
 }
@@ -1191,7 +1191,7 @@ async function pgHome(){
 
  const body=(adm||peng)?`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>
  ${menu}${instCard}
- <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div>${adm?`<div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>`:''}
+ <h2>Ringkasan data</h2><div class="st"><div class="card k"><small>Santri aktif</small><b>${act().length}</b></div><div class="card k"><small>Hadir hari ini</small><b>${stats.hadir?stats.hadir+'%':'–'}</b></div>
  <div class="card"><small>Putra</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='L').length}</b></div><div class="card"><small>Putri</small><b style="display:block;font-size:22px">${act().filter(x=>x.jk==='P').length}</b></div>${adm?`<div class="card"><small>Syahriyyah lunas</small><b style="display:block;font-size:22px">${sLunas()}</b></div><div class="card"><small>Terkumpul bulan ini</small><b style="display:block;font-size:16px;margin-top:6px">${rp(sTot())}</b></div>`:''}</div></div>`
  :`<div class="sec"><div class="hi"><img src="${LOGO}" alt=""><div><small>${greet()}</small><strong>${esc(me.nama)}</strong></div></div>${list.map(s=>`<div class="card" style="margin-top:12px">${rowS(s)}</div>`).join('')}${wStat()}<h2 style="margin:16px 0 8px">Menu Cepat</h2>${menu}${wExtra}${instCard}</div>`;
  shell('Dashboard Pondok',body);
